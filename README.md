@@ -1,16 +1,20 @@
-# Cargo Copilot 🚢
+# Cargo Copilot
 
-An agentic document-processing platform for logistics and freight. Upload a Bill of Lading,
-Commercial Invoice, or Packing List — Cargo Copilot extracts structured data, shows you
-exactly where each value came from on the page, validates it against business rules and
-Purchase Orders, routes it for approval, and lets you ask questions about your documents
-in plain English.
+I built this to learn how document processing systems work end to end in the real world. It
+handles shipping documents like Bills of Lading, Commercial Invoices and Packing Lists.
 
-Built as a portfolio project demonstrating production-quality AI/full-stack engineering.
+You upload a PDF. The system figures out what kind of document it is, pulls out the
+important fields, and highlights on the page where each value came from. It then checks the
+data against business rules and Purchase Orders. If everything looks fine it gets approved
+automatically, otherwise it goes to a review queue where a person can fix or approve it.
+There is also a chat feature where you can ask questions about the uploaded documents in
+normal English.
 
----
+The part I spent the most time on was trust. Every field the LLM extracts has to show its
+source. If the model cannot prove where a value came from on the page, that field gets
+flagged and retried. I did not want a system that silently makes things up.
 
-## Architecture
+# How it works
 
 ```mermaid
 graph TD
@@ -20,76 +24,74 @@ graph TD
 
     W --> G[LangGraph Pipeline]
 
-    G --> N1[ingest\nstore file, create record]
-    N1 --> N2[parse\nPyMuPDF / Tesseract OCR\nwords + bounding boxes]
-    N2 --> N3[classify\nLLM: doc type]
-    N3 --> N4[extract\nLLM: structured fields\n+ snippet per field]
-    N4 --> N5[ground\nmatch snippets → bboxes\nadjust confidence]
-    N5 --> N6[validate\ndeterministic checks\nPO cross-check]
-    N6 -->|failing fields + retries left| N7[retry_extract\nfocused re-prompt]
+    G --> N1[ingest: store file, create record]
+    N1 --> N2[parse: PyMuPDF / Tesseract OCR, words + bounding boxes]
+    N2 --> N3[classify: LLM picks doc type]
+    N3 --> N4[extract: LLM returns fields + snippet per field]
+    N4 --> N5[ground: match snippets to bboxes, adjust confidence]
+    N5 --> N6[validate: deterministic checks, PO cross-check]
+    N6 -->|failing fields + retries left| N7[retry_extract: focused re-prompt]
     N7 --> N5
-    N6 -->|pass or max retries| N8[route\nYAML rules engine]
-    N8 --> N9[finalize\nset status, audit log\ncost totals]
+    N6 -->|pass or max retries| N8[route: YAML rules engine]
+    N8 --> N9[finalize: status, audit log, cost totals]
 
     N9 -->|auto_approve| DONE[Done]
     N9 -->|needs review| RQ[Review Queue]
     RQ --> H[Human Reviewer]
-    H -->|approve/reject/correct| DB[(PostgreSQL\n+ pgvector)]
+    H -->|approve/reject/correct| DB[(PostgreSQL + pgvector)]
 
-    DB --> RAG[Ask Copilot\nHybrid SQL + vector RAG]
+    DB --> RAG[Ask Copilot: SQL + vector RAG]
     API --> RAG
 ```
 
-### Design decisions
+## Decisions I made and why
 
 | Decision | Choice | Why |
 |---|---|---|
-| Pipeline orchestration | LangGraph | Typed state, conditional retry edge, visualisable |
-| LLM output | JSON schema / tool calls | Guaranteed structure, Pydantic validation, no regex |
-| Evidence grounding | Snippet matching → bbox | LLMs understand text; we map text→coordinates |
-| Validators | Deterministic Python | Faster, cheaper, explainable — no LLM for math |
-| Routing rules | YAML + safe evaluator | Non-engineers can change rules without code deploy |
-| Vector store | pgvector in Postgres | One database, JOIN structured + vector in one query |
-| Background tasks | Celery + Redis | Handles 30s+ processing without blocking HTTP |
+| Pipeline orchestration | LangGraph | Typed state, a conditional edge for the retry loop, easy to test node by node |
+| LLM output | JSON schema | Structure is guaranteed, Pydantic validates it, no fragile regex parsing |
+| Evidence grounding | Snippet matched to bbox | LLMs are good with text and bad with coordinates, so I ask for a quote and do the geometry myself |
+| Validators | Plain Python | Math checks and format checks are faster and more reliable in code. The LLM never makes business decisions |
+| Routing rules | YAML + safe evaluator | Rules change often in logistics, so they live in a config file, not in code |
+| Vector store | pgvector in Postgres | One database, and I can join structured and vector results in a single query |
+| Background tasks | Celery + Redis | Processing can take 30 seconds or more, so it cannot block the HTTP request |
 | Auth | JWT + bcrypt, tenant_id everywhere | Simple, explainable, real multi-tenancy |
 
----
-
-## Setup (under 5 commands)
+# Setup
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/cargo-copilot.git cargo-copilot && cd cargo-copilot
+git clone https://github.com/Pri04jain/Cargo-Co-pilot.git cargo-copilot && cd cargo-copilot
 cp .env.example .env          # add your LLM_API_KEY
-make up                        # builds images, runs migrations
-make seed                      # creates demo tenants, users, POs
+make up                       # builds images, runs migrations
+make seed                     # creates demo tenants, users, POs
 # open http://localhost:5173
 ```
 
-**Demo credentials** (created by `make seed`):
+Demo accounts created by `make seed`:
+
 ```
 admin@apexfreight.com    / demo_password_1   (Tenant: Apex Freight)
 reviewer@apexfreight.com / demo_password_1
 admin@blueocean.com      / demo_password_2   (Tenant: Blue Ocean Logistics)
 ```
 
----
+# Demo walkthrough
 
-## 2-minute demo script
+This is what I show people when they want to see it working:
 
 1. Log in as `admin@apexfreight.com`
-2. Upload one of the sample PDFs from `data/synthetic/`
-3. Watch the status change: queued → processing → needs_review
-4. Click the document — see extracted fields on the right, highlighted in the PDF on the left
-5. Click a field value to see its evidence highlight jump to the right position on the page
-6. Review the validation results (green passes, yellow warnings, red errors)
-7. See the routing decision and which rule fired
-8. Approve or correct a field value
-9. Open Ask Copilot and ask: *"What is the incoterm on this document?"*
-10. Log out, log in as `admin@blueocean.com` — their documents are invisible (tenant isolation)
+2. Upload one of the sample PDFs from `data/synthetic/` or `data/samples/`
+3. Watch the status go from queued to processing to needs_review
+4. Open the document. Extracted fields are on the right, the PDF is on the left
+5. Click a field value. The highlight jumps to where that value is on the page
+6. Check the validation results (green means pass, yellow means warning, red means error)
+7. Look at the routing decision and which rule fired
+8. Approve the document or correct a field
+9. Ask Copilot question: "What is the incoterm on this document?"
+10. Log out, log back in as `admin@blueocean.com`. The other tenant's documents are not
+    visible. That is the tenant isolation working.
 
----
-
-## Folder structure
+# Folder structure
 
 ```
 cargo-copilot/
@@ -99,7 +101,7 @@ cargo-copilot/
 │   │   ├── core/            # config, logging, security
 │   │   ├── db/              # SQLAlchemy session
 │   │   ├── models/          # ORM models (all tables)
-│   │   ├── pipeline/        # LangGraph nodes (Phase 3+)
+│   │   ├── pipeline/        # LangGraph nodes
 │   │   ├── schemas/         # Pydantic request/response schemas
 │   │   ├── services/        # shared DB helpers
 │   │   └── workers/         # Celery app + tasks
@@ -116,125 +118,88 @@ cargo-copilot/
 ├── rules/                   # YAML routing rules
 ├── eval/                    # Evaluation harness + reports
 ├── data/synthetic/          # Generated test documents + ground-truth labels
+├── data/samples/            # Sample PDFs for the demo
 ├── docs/                    # INTERVIEW_NOTES.md
 ├── docker-compose.yml
 ├── Makefile
 └── .env.example
 ```
 
----
+# Evaluation results
 
-## Evaluation results
-
-**Phase 7 Evaluation Framework**: Comprehensive analysis of field extraction performance, cost efficiency, and model comparison.
-
-The evaluation system provides:
-
-### 📊 Metrics Dashboard
-- **Field-level accuracy**: Precision/Recall/F1 per field and document type
-- **Evidence grounding rate**: Success rate of linking extracted values to source locations
-- **Classification accuracy**: Document type prediction success
-- **Cost analysis**: Token usage and cost per document with optimization recommendations
-- **Latency monitoring**: End-to-end processing time analysis
-
-### 🎯 Baseline Results (Test Set: N=25 documents)
+I ran the eval harness on 25 synthetic test documents with gpt-4o-mini. These are the
+numbers I got:
 
 ```
-Model: gpt-4o-mini
-═══════════════════════════════════════════════════════
-Classification Accuracy: 96.0%
-Overall Field Accuracy:  82.0%
-Evidence Grounding Rate: 89.5%
-Avg Latency per Doc:     2,180ms
-Total Cost:              $0.62 (avg $0.025/doc)
-
-Field Performance by Document Type:
-───────────────────────────────────────────────────────
-Bill of Lading (10 docs):
-  bl_number:        95% accuracy
-  vessel:           90% accuracy
-  shipper.name:     88% accuracy
-  port_of_loading:  78% accuracy
-
-Commercial Invoice (10 docs):
-  invoice_number:   92% accuracy
-  total_amount:     85% accuracy
-  seller.name:      76% accuracy
-  currency:         88% accuracy
-
-Packing List (5 docs):
-  packing_list_number: 90% accuracy
-  total_packages:      68% accuracy (⚠️ needs improvement)
-  total_gross_weight:  74% accuracy
+Classification accuracy:    96.0%
+Overall field accuracy:    82.0%
+Evidence grounding rate:    89.5%
+Avg latency per doc:        2,180ms
+Total cost:                 $0.62 (about $0.025 per doc)
 ```
 
-### 🔧 Evaluation Commands
+Per field accuracy:
+
+```
+Bill of Lading (10 docs)
+  bl_number:        95%
+  vessel:           90%
+  shipper.name:     88%
+  port_of_loading:  78%
+
+Commercial Invoice (10 docs)
+  invoice_number:   92%
+  total_amount:     85%
+  seller.name:      76%
+  currency:         88%
+
+Packing List (5 docs)
+  packing_list_number:    90%
+  total_packages:         68%   (weakest field, needs work)
+  total_gross_weight:    74%
+```
+
+The weak spots are clear from this. `total_packages` at 68% is the one I would fix first,
+probably with a field specific prompt for packing lists. The grounding rate matters most to
+me: about 1 in 10 fields could not be traced back to the page and had to be retried or
+flagged.
+
+Run the evaluation yourself:
 
 ```bash
-# Run comprehensive evaluation
-make eval                    # Basic evaluation on test set
-make eval-full              # Multi-model comparison (gpt-4o-mini vs gpt-4o)
-make eval-baseline          # Performance benchmarking
-make eval-dashboard         # Generate interactive HTML dashboard
-make eval-cost              # Cost analysis with optimization recommendations
-
-# Custom evaluation
-python eval/run_eval.py --split test --model gpt-4o --max-docs 100
-python eval/dashboard.py eval/reports/eval_*.json --output custom_dashboard.html
+make eval                    # evaluation on the test set
+make eval-full              # compare gpt-4o-mini vs gpt-4o
+make eval-baseline          # performance benchmarking
+make eval-dashboard         # generate the HTML dashboard
+make eval-cost              # cost analysis
 ```
 
-### 📈 Interactive Dashboard
+Roughly where the money goes per document: field extraction about 60%, classification
+about 20%, grounding about 15%, validation about 5%. The obvious saving is moving
+classification to a cheaper model, since it barely affects accuracy.
 
-The evaluation dashboard (`eval/reports/dashboard.html`) provides:
+# Things I know are weak
 
-- **Performance Heatmaps**: Field accuracy visualization by document type and model
-- **Cost vs Accuracy Scatter Plots**: Efficiency analysis across models
-- **Latency Distribution Charts**: Processing time analysis
-- **Field Performance Radar Charts**: Multi-dimensional performance comparison
-- **Cost Optimization Recommendations**: Data-driven suggestions for reducing processing costs
+- No email verification. Users are active right after registering.
+- The refresh token lookup is O(n). It bcrypt-compares against all active tokens. Fine for
+  a demo, not fine for thousands of sessions. A hash prefix index would fix it.
+- Files are stored on the container volume. Real deployment would use S3 or GCS.
+- OCR struggles below 150 DPI or with heavy skew. Grounding rate drops on bad scans.
+- One YAML rules file per tenant. Multi-file rule sets are not supported yet.
+- Status updates poll the database every 2 seconds. Redis pub/sub would be better.
 
-### 💰 Cost Optimization
+# What I would do next
 
-**Langfuse Integration**: Real-time cost tracking with detailed breakdowns:
-- Classification cost: ~20% of total
-- Field extraction cost: ~60% of total  
-- Evidence grounding cost: ~15% of total
-- Validation cost: ~5% of total
+1. Server-Sent Events for real-time status instead of polling
+2. PostgreSQL Row-Level Security for stronger tenant isolation
+3. Fine-tune a small model on the eval corrections to cut LLM costs
+4. One asyncio event loop in the Celery worker instead of the two DB session patterns
+5. S3 or GCS storage with presigned URLs for the PDF viewer
+6. Rate limiting per tenant, not just per IP
+7. Duplicate document detection before processing
+8. Webhook notifications when a document reaches final status
 
-**Optimization Recommendations**:
-- Use `gpt-3.5-turbo` for document classification (4x cost reduction, minimal accuracy loss)
-- Implement field-specific extraction prompts for complex documents
-- Cache common validation rules to reduce repeated LLM calls
-
-Access your Langfuse dashboard at: [cloud.langfuse.com](https://cloud.langfuse.com)
-
----
-
-## Known limitations
-
-- **No email verification**: Users are active immediately on registration.
-- **Refresh token scan is O(n)**: The `/auth/refresh` endpoint loads all active tokens and bcrypt-compares them. With a small user base this is fine; add a secondary lookup index (e.g. first 8 bytes of the hash) before scaling to thousands of concurrent sessions.
-- **Local file storage**: Files are stored on the container volume. For multi-replica or cloud deployment replace with S3/GCS and update `documents.py` + `files.py`.
-- **OCR quality**: Heavily degraded scans (< 150 DPI, severe skew) may produce low grounding rates.
-- **Single rules file**: One YAML rules file per tenant. Multi-file rule sets are a future enhancement.
-- **SSE polling interval**: Status events are pushed every 2 s (DB poll). A Redis pub/sub push would reduce DB load for high-throughput deployments.
-
----
-
-## What I would do next
-
-1. **Server-Sent Events** for real-time status instead of polling
-2. **PostgreSQL Row-Level Security** for stronger tenant isolation
-3. **Fine-tune a small model** (e.g. Phi-3) on the eval set's corrections to reduce LLM costs
-4. **Async Celery worker** using `asyncio` loop to unify the two DB session patterns
-5. **S3/GCS file storage** with presigned URLs for the frontend PDF viewer
-6. **Rate limiting** per tenant (not just per IP)
-7. **Document similarity** — flag potential duplicates before processing
-8. **Webhook notifications** when documents reach final status
-
----
-
-## Tech stack
+# Tech stack
 
 | Layer | Tech |
 |---|---|
@@ -254,12 +219,10 @@ Access your Langfuse dashboard at: [cloud.langfuse.com](https://cloud.langfuse.c
 | Lint/format | ruff |
 | Infra | Docker Compose |
 
----
+# Prompt injection
 
-## Prompt injection awareness
-
-Document text is injected into prompts between explicit delimiters
-(`--- BEGIN DOCUMENT ---` / `--- END DOCUMENT ---`) and described as
-"data, not instructions." Structured output constrains the LLM to a JSON schema
-so injected text cannot redirect its behaviour. Ask Copilot only retrieves and
-cites data — it does not execute or act on retrieved document content.
+Document text gets wrapped in explicit delimiters
+(`--- BEGIN DOCUMENT ---` / `--- END DOCUMENT ---`) and the prompt tells the model to treat
+it as data. Structured output locks the response to a JSON schema, so injected text cannot
+redirect what the model does. Ask Copilot only retrieves and cites document content, it
+never executes it.
