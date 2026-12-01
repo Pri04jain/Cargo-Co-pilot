@@ -19,9 +19,7 @@ accuracy numbers.
 
 ### 1. LangGraph over a plain function pipeline
 **Why**: LangGraph gives each node a typed state object, conditional edges (for the retry
-loop), and makes the pipeline easy to visualise and test node-by-node. The trade-off is
-added dependency weight and a learning curve. For a simpler project, a plain chain of
-async functions would be fine.
+loop), and makes the pipeline easy to visualise and test node-by-node. The trade-off is added dependency weight and a learning curve. For a simpler project, a plain chain of async functions would be fine.
 
 ### 2. Evidence grounding via snippet matching (not coordinate extraction)
 **Why**: Asking the LLM to return a supporting text snippet per field is more reliable

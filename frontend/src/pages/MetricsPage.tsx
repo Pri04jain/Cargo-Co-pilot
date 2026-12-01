@@ -12,24 +12,9 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, BarChart3, CheckCircle, Clock, DollarSign, FileText, TrendingUp } from "lucide-react";
+import { BarChart3, CheckCircle, DollarSign, FileText, TrendingUp } from "lucide-react";
 import { api } from "../lib/api";
 import type { Document, DocumentListResponse } from "../types";
-
-interface ValidationSummary {
-  total_checks: number;
-  failed_checks: number;
-  error_count: number;
-  warning_count: number;
-  documents_with_errors: number;
-}
-
-interface FieldStat {
-  field_name: string;
-  grounded_count: number;
-  total_count: number;
-  avg_confidence: number;
-}
 
 export default function MetricsPage() {
   const { data: allDocs } = useQuery<DocumentListResponse>({

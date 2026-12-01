@@ -13,7 +13,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckCircle, XCircle, Play, FileText, ChevronDown } from "lucide-react";
+import { CheckCircle, XCircle, Play, ChevronDown } from "lucide-react";
 import { api } from "../lib/api";
 import type { DocumentListResponse } from "../types";
 

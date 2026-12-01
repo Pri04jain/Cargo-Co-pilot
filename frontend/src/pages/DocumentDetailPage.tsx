@@ -14,7 +14,7 @@ import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, CheckCircle, XCircle, Edit3, Save, X,
-  AlertTriangle, Info, Shield, Clock, ChevronRight,
+  AlertTriangle, Info, Shield, Clock,
 } from "lucide-react";
 import PdfViewer from "../components/PdfViewer";
 import StatusBadge from "../components/StatusBadge";

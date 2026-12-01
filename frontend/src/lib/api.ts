@@ -51,15 +51,6 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // Lazily read the store to avoid circular dependency at module init time
-    // (api.ts is imported by auth.ts, so we can't do a top-level import)
-    const getStore = () =>
-      // useAuthStore is a Zustand store — we access its state directly
-      (window as any).__cargoAuthStore as {
-        refreshToken: string | null;
-        setTokens: (a: string, r: string) => void;
-      } | undefined;
-
     // Pull refresh token from localStorage directly — avoids the circular dep
     // while still being reactive to state written by auth.ts
     const persisted = JSON.parse(
