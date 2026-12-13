@@ -231,7 +231,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
     )
     # Add vector column separately using raw DDL (pgvector syntax)
-    op.execute("ALTER TABLE chunks ADD COLUMN embedding vector(1536)")
+    op.execute("ALTER TABLE chunks ADD COLUMN embedding vector(768)")
     op.create_index("ix_chunks_document_id", "chunks", ["document_id"])
     # Vector index for cosine similarity search (added separately after data load for efficiency)
 

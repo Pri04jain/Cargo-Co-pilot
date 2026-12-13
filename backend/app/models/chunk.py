@@ -6,10 +6,12 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from pgvector.sqlalchemy import Vector
 
+from app.core.config import settings
 from app.models.base import Base, TimestampMixin, TenantMixin
 
-# Embedding dimension for text-embedding-3-small (OpenAI) or equivalent
-EMBEDDING_DIM = 1536
+# Embedding dimension, read from settings so it matches the active embedding model
+# (768 for nomic-embed-text via Ollama, 1536 for OpenAI text-embedding-3-small)
+EMBEDDING_DIM = settings.embedding_dim
 
 
 class Chunk(Base, TimestampMixin, TenantMixin):

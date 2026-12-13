@@ -97,6 +97,10 @@ class EvaluationHarness:
     def __init__(self, config: EvalConfig):
         self.config = config
         self.langfuse = None
+        # Token state. Access tokens expire after 60 minutes, which is shorter
+        # than a full eval run on slow local inference, so we refresh on 401.
+        self._access_token = os.getenv("EVAL_API_TOKEN", "")
+        self._refresh_token = os.getenv("EVAL_REFRESH_TOKEN", "")
         if config.langfuse_enabled:
             try:
                 self.langfuse = Langfuse()
@@ -104,6 +108,27 @@ class EvaluationHarness:
             except Exception as e:
                 logger.warning(f"Failed to initialize Langfuse: {e}")
                 self.config.langfuse_enabled = False
+
+    def _refresh_access_token(self) -> None:
+        """Exchange the refresh token for a fresh access token."""
+        import requests as _requests
+        if not self._refresh_token:
+            raise RuntimeError(
+                "Access token expired and no EVAL_REFRESH_TOKEN was set. "
+                "Re-login and set both EVAL_API_TOKEN and EVAL_REFRESH_TOKEN."
+            )
+        resp = _requests.post(
+            f"{self.config.api_base_url}/api/v1/auth/refresh",
+            json={"refresh_token": self._refresh_token},
+            timeout=10,
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"Token refresh failed: {resp.status_code} - {resp.text[:200]}")
+        data = resp.json()
+        self._access_token = data["access_token"]
+        if data.get("refresh_token"):
+            self._refresh_token = data["refresh_token"]
+        logger.info("eval_access_token_refreshed")
     
     def _validate_prerequisites(self):
         """Validate that all required configuration is present."""
@@ -127,7 +152,7 @@ class EvaluationHarness:
         # Check API connectivity
         try:
             import requests
-            response = requests.get(f"{self.config.api_base_url}/api/v1/health", timeout=5)
+            response = requests.get(f"{self.config.api_base_url}/health", timeout=5)
             if response.status_code != 200:
                 errors.append(f"API health check failed: {response.status_code}. Is the API running?")
         except Exception as e:
@@ -236,10 +261,10 @@ class EvaluationHarness:
                 
                 # Upload document
                 files = {"file": (file_path.name, file_content, mime_type)}
-                upload_response = await client.post(
+                upload_response = await self._authed(
+                    "POST", client,
                     f"{self.config.api_base_url}/api/v1/documents/upload",
                     files=files,
-                    headers={"Authorization": f"Bearer {self._get_api_token()}"}
                 )
                 
                 if upload_response.status_code != 202:
@@ -251,7 +276,7 @@ class EvaluationHarness:
                 uploaded_doc_id = upload_data["document_id"]
                 
                 # Poll for completion
-                max_wait = 300  # 5 minutes max
+                max_wait = 1800  # 30 minutes max (local Ollama: 3 LLM rounds × ~300s worst case)
                 poll_interval = 2  # seconds
                 elapsed = 0
                 
@@ -259,9 +284,9 @@ class EvaluationHarness:
                     await asyncio.sleep(poll_interval)
                     elapsed += poll_interval
                     
-                    status_response = await client.get(
+                    status_response = await self._authed(
+                        "GET", client,
                         f"{self.config.api_base_url}/api/v1/documents/{uploaded_doc_id}/status",
-                        headers={"Authorization": f"Bearer {self._get_api_token()}"}
                     )
                     
                     if status_response.status_code != 200:
@@ -285,9 +310,9 @@ class EvaluationHarness:
                     raise TimeoutError(f"Document processing timed out after {max_wait}s")
                 
                 # Fetch complete document data
-                doc_response = await client.get(
+                doc_response = await self._authed(
+                    "GET", client,
                     f"{self.config.api_base_url}/api/v1/documents/{uploaded_doc_id}",
-                    headers={"Authorization": f"Bearer {self._get_api_token()}"}
                 )
                 
                 if doc_response.status_code != 200:
@@ -296,9 +321,9 @@ class EvaluationHarness:
                 doc_result = doc_response.json()
                 
                 # Fetch extracted fields
-                fields_response = await client.get(
+                fields_response = await self._authed(
+                    "GET", client,
                     f"{self.config.api_base_url}/api/v1/documents/{uploaded_doc_id}/fields",
-                    headers={"Authorization": f"Bearer {self._get_api_token()}"}
                 )
                 
                 if fields_response.status_code != 200:
@@ -322,17 +347,25 @@ class EvaluationHarness:
             return {"error": str(e)}, latency, 0.0
     
     def _get_api_token(self) -> str:
-        """Get API authentication token."""
-        # For evaluation, we need a valid user token
-        # In a real setup, this would use a service account or test user
-        # For now, check environment variable
-        token = os.getenv("EVAL_API_TOKEN")
-        if not token:
+        """Get API authentication token (refreshed automatically on 401)."""
+        if not self._access_token:
             raise RuntimeError(
                 "EVAL_API_TOKEN environment variable not set. "
                 "Please create a user token and set EVAL_API_TOKEN=<token>"
             )
-        return token
+        return self._access_token
+
+    async def _authed(self, method: str, client, url: str, **kwargs):
+        """Run a request with auth; on 401, refresh the token and retry once."""
+        headers = kwargs.pop("headers", {})
+        headers["Authorization"] = f"Bearer {self._get_api_token()}"
+        response = await client.request(method, url, headers=headers, **kwargs)
+        if response.status_code == 401:
+            logger.info("eval_got_401_refreshing_token")
+            self._refresh_access_token()
+            headers["Authorization"] = f"Bearer {self._access_token}"
+            response = await client.request(method, url, headers=headers, **kwargs)
+        return response
     
     def _transform_api_response(self, doc_result: Dict, fields_data: Dict) -> Dict[str, Any]:
         """Transform API response to evaluation format."""
@@ -606,7 +639,7 @@ class EvaluationHarness:
             return
         
         try:
-            trace = self.langfuse.trace(
+            trace = self.langfuse.start_trace(
                 name="document_evaluation",
                 input={
                     "document_id": doc_data["document_id"],
@@ -620,24 +653,27 @@ class EvaluationHarness:
                 },
                 tags=["evaluation", f"doc_type:{doc_metrics.doc_type}"]
             )
-            
+
             # Log field-level scores
-            trace.score(
+            self.langfuse.create_score(
+                trace_id=trace.id,
                 name="field_accuracy",
                 value=doc_metrics.field_accuracy,
                 comment=f"Extracted {sum(doc_metrics.field_metrics.values())}/{len(doc_metrics.field_metrics)} fields correctly"
             )
-            
-            trace.score(
-                name="classification_accuracy", 
+
+            self.langfuse.create_score(
+                trace_id=trace.id,
+                name="classification_accuracy",
                 value=1.0 if doc_metrics.classification_correct else 0.0
             )
-            
-            trace.score(
+
+            self.langfuse.create_score(
+                trace_id=trace.id,
                 name="grounding_rate",
                 value=doc_metrics.grounding_rate
             )
-            
+
         except Exception as e:
             logger.warning(f"Failed to log to Langfuse: {e}")
 
@@ -708,7 +744,7 @@ def generate_report(results: EvalResults, output_path: str):
 async def main():
     """Main entry point."""
     parser = argparse.ArgumentParser(description="Run Cargo Copilot evaluation")
-    parser.add_argument("--split", choices=["train", "test"], default="test", 
+    parser.add_argument("--split", choices=["train", "test", "retest"], default="test",
                        help="Data split to evaluate on")
     parser.add_argument("--model", default="gpt-4o-mini", 
                        help="Model to use for evaluation")

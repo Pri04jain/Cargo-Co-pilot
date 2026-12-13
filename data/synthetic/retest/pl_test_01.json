@@ -1,0 +1,17 @@
+{
+  "doc_type": "packing_list",
+  "split": "test",
+  "expected_fields": {
+    "packing_list_number": "PL-2024251",
+    "total_packages": "5",
+    "total_gross_weight": "880.4"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "wrong_weight"
+  ],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "pl_test_01.pdf"
+}

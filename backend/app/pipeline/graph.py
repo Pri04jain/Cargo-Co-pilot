@@ -21,7 +21,7 @@ The sync graph runner is used by Celery workers (sync context).
 from sqlalchemy.orm import Session
 
 from app.core.logging import get_logger
-from app.models.document import Document, DocumentStatus
+from app.models.document import Document, DocumentStatus, DocumentType
 from app.pipeline.nodes.classify import run_classify_node
 from app.pipeline.nodes.extract import run_extract_node
 from app.pipeline.nodes.ground import run_ground_node
@@ -129,6 +129,8 @@ def _finalize(state: PipelineState, db: Session) -> PipelineState:
         doc.total_cost_usd = round(state.total_cost_usd, 6)
         doc.overall_confidence = state.overall_confidence
         doc.grounding_rate = state.grounding_rate
+        if state.classification and state.classification.doc_type:
+            doc.doc_type = DocumentType(state.classification.doc_type)
 
         log_event_sync(
             db,
