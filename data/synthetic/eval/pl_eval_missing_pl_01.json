@@ -1,0 +1,17 @@
+{
+  "doc_type": "packing_list",
+  "split": "eval",
+  "expected_fields": {
+    "packing_list_number": "",
+    "total_packages": "5",
+    "total_gross_weight": "611.3"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "missing_pl_number"
+  ],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "pl_eval_missing_pl_01.pdf"
+}

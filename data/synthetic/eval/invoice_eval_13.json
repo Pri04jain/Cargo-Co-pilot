@@ -1,0 +1,18 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "eval",
+  "expected_fields": {
+    "invoice_number": "INV-2024413",
+    "currency": "GBP",
+    "total_amount": "25300.0",
+    "po_reference": "PO-4099-A"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "wrong_total"
+  ],
+  "po_number": "PO-4099-A",
+  "po_total": 22000,
+  "po_currency": "GBP",
+  "filename": "invoice_eval_13.pdf"
+}

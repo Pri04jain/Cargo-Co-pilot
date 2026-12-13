@@ -1,0 +1,18 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "train",
+  "expected_fields": {
+    "invoice_number": "INV-2024109",
+    "currency": "EUR",
+    "total_amount": "7200",
+    "po_reference": "PO-2727-A"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "wrong_line_total"
+  ],
+  "po_number": "PO-2727-A",
+  "po_total": 7200,
+  "po_currency": "EUR",
+  "filename": "invoice_train_09.pdf"
+}

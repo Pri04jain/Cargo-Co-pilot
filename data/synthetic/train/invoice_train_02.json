@@ -1,0 +1,18 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "train",
+  "expected_fields": {
+    "invoice_number": "INV-2024102",
+    "currency": "EUR",
+    "total_amount": "22321.0",
+    "po_reference": "PO-3085-C"
+  },
+  "expected_routing": "auto_approve",
+  "issues": [
+    "small_mismatch"
+  ],
+  "po_number": "PO-3085-C",
+  "po_total": 22100,
+  "po_currency": "EUR",
+  "filename": "invoice_train_02.pdf"
+}

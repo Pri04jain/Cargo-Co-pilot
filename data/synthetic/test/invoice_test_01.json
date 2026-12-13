@@ -1,0 +1,18 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "test",
+  "expected_fields": {
+    "invoice_number": "INV-2024151",
+    "currency": "USD",
+    "total_amount": "10600.0",
+    "po_reference": "PO-2864-A"
+  },
+  "expected_routing": "manager_approval",
+  "issues": [
+    "medium_mismatch"
+  ],
+  "po_number": "PO-2864-A",
+  "po_total": 10000,
+  "po_currency": "USD",
+  "filename": "invoice_test_01.pdf"
+}

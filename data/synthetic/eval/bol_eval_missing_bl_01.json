@@ -1,0 +1,20 @@
+{
+  "doc_type": "bill_of_lading",
+  "split": "eval",
+  "expected_fields": {
+    "bl_number": "",
+    "vessel": "EVER GIVEN II",
+    "port_of_loading": "LONG BEACH",
+    "port_of_discharge": "MELBOURNE",
+    "gross_weight": "8059.3",
+    "weight_unit": "KG"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "missing_bl_number"
+  ],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "bol_eval_missing_bl_01.pdf"
+}

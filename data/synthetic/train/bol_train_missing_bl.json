@@ -1,0 +1,20 @@
+{
+  "doc_type": "bill_of_lading",
+  "split": "train",
+  "expected_fields": {
+    "bl_number": "",
+    "vessel": "COSCO SHIPPING GALAXY",
+    "port_of_loading": "PORT KLANG",
+    "port_of_discharge": "ROTTERDAM",
+    "gross_weight": "9346.5",
+    "weight_unit": "KG"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "missing_bl_number"
+  ],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "bol_train_missing_bl.pdf"
+}

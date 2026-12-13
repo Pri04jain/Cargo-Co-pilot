@@ -1,0 +1,19 @@
+{
+  "doc_type": "packing_list",
+  "split": "test",
+  "expected_fields": {
+    "packing_list_number": "PL-2024252",
+    "total_packages": "8",
+    "total_gross_weight": "712.5"
+  },
+  "expected_routing": "auto_approve",
+  "issues": [],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "pl_test_scan_00_scan.png",
+  "scan_conditions": {
+    "rotation": 0,
+    "noise": true
+  }
+}

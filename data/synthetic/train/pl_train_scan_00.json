@@ -1,0 +1,15 @@
+{
+  "doc_type": "packing_list",
+  "split": "train",
+  "expected_fields": {
+    "packing_list_number": "PL-2024210",
+    "total_packages": "6",
+    "total_gross_weight": "921.6"
+  },
+  "expected_routing": "auto_approve",
+  "issues": [],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "pl_train_scan_00.pdf"
+}

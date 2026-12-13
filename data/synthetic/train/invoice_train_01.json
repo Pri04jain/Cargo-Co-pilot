@@ -1,0 +1,16 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "train",
+  "expected_fields": {
+    "invoice_number": "INV-2024101",
+    "currency": "USD",
+    "total_amount": "8400",
+    "po_reference": "PO-9942-A"
+  },
+  "expected_routing": "auto_approve",
+  "issues": [],
+  "po_number": "PO-9942-A",
+  "po_total": 8400,
+  "po_currency": "USD",
+  "filename": "invoice_train_01.pdf"
+}

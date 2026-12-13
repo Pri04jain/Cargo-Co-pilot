@@ -1,0 +1,18 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "eval",
+  "expected_fields": {
+    "invoice_number": "INV-2024405",
+    "currency": "EUR",
+    "total_amount": "9898.0",
+    "po_reference": "PO-8189-B"
+  },
+  "expected_routing": "auto_approve",
+  "issues": [
+    "small_mismatch"
+  ],
+  "po_number": "PO-8189-B",
+  "po_total": 9800,
+  "po_currency": "EUR",
+  "filename": "invoice_eval_05.pdf"
+}

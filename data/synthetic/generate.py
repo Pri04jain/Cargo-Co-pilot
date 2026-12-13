@@ -66,10 +66,12 @@ import io
 ROOT = Path(__file__).parent
 TRAIN_DIR = ROOT / "train"
 TEST_DIR = ROOT / "test"
+EVAL_DIR = ROOT / "eval"
 PO_DIR = ROOT / "pos"
 
 TRAIN_DIR.mkdir(exist_ok=True)
 TEST_DIR.mkdir(exist_ok=True)
+EVAL_DIR.mkdir(exist_ok=True)
 PO_DIR.mkdir(exist_ok=True)
 
 random.seed(42)  # reproducible generation
@@ -667,11 +669,17 @@ def generate_packing_list(
     if "wrong_weight" in issues:
         total_gross = round(total_gross * 1.25, 1)  # total doesn't match sum
 
+    # Remove packing list number if testing missing-field validation
+    if "missing_pl_number" in issues:
+        data_pl_number = ""
+    else:
+        data_pl_number = f"PL-{2024000 + idx:06d}"
+
     shipper_idx = idx % len(COMPANIES)
     consignee_idx = (idx + 2) % len(COMPANIES)
 
     data = {
-        "pl_number": f"PL-{2024000 + idx:06d}",
+        "pl_number": data_pl_number,
         "date": str(random_date()),
         "shipper_name": COMPANIES[shipper_idx],
         "consignee_name": COMPANIES[consignee_idx],
@@ -721,7 +729,12 @@ def save_document(
     noise_rotate: int = 0,
 ) -> None:
     """Generate a PDF (and optionally a noisy PNG scan), save with ground truth."""
-    split_dir = TRAIN_DIR if gt.split == "train" else TEST_DIR
+    if gt.split == "train":
+        split_dir = TRAIN_DIR
+    elif gt.split == "eval":
+        split_dir = EVAL_DIR
+    else:
+        split_dir = TEST_DIR
 
     pdf_path = split_dir / f"{basename}.pdf"
     gt_path = split_dir / f"{basename}.json"
@@ -871,15 +884,158 @@ def main() -> None:
     print(f"  ✓ POs:         {len(list(PO_DIR.iterdir()))} purchase orders in data/synthetic/pos/")
     print("\n⚠️  TEST SPLIT IS HELD OUT — do not use for prompt tuning.\n")
 
+    # ── Eval split: 50 documents ──────────────────────────────────────────────
+    # Completely isolated RNG seed (137) so the train/test documents above are
+    # byte-for-byte identical to previous runs.
+    # This split was never seen during prompt development.
+    #
+    # Layout:
+    #   15 Bills of Lading  — 5 clean, 2 mild scan (1-2°), 2 heavy scan (4-6°),
+    #                          2 missing BL number, 2 wrong consignee,
+    #                          1 extra clean, 1 multi-container
+    #   20 Commercial Invoices — 4 exact PO match, 4 small mismatch (<2%),
+    #                             4 medium mismatch (2-10%), 4 large mismatch (>10%),
+    #                             4 wrong line-item math — USD / EUR / GBP mix
+    #   15 Packing Lists    — 5 clean, 2 mild scan, 2 heavy scan,
+    #                          3 wrong weight, 3 missing PL number
+
+    rng_eval = random.Random(137)
+
+    # Temporarily route global random calls through the isolated RNG so the
+    # existing generator functions stay unchanged.
+    _orig_random  = random.random
+    _orig_randint = random.randint
+    _orig_uniform = random.uniform
+    _orig_choice  = random.choice
+
+    random.random  = rng_eval.random
+    random.randint = rng_eval.randint
+    random.uniform = rng_eval.uniform
+    random.choice  = rng_eval.choice
+
+    generated["eval"] = 0
+
+    try:
+        # ── 15 Bills of Lading ────────────────────────────────────────────────
+        for i in range(5):                          # 5 clean digital
+            data, gt = generate_bol(300 + i, "eval")
+            save_document(data, gt, _make_pdf_bol, f"bol_eval_{i:02d}")
+            generated["eval"] += 1
+
+        for i in range(2):                          # 2 mild scan (1-2°)
+            data, gt = generate_bol(310 + i, "eval")
+            save_document(data, gt, _make_pdf_bol, f"bol_eval_scan_mild_{i:02d}",
+                          noisy=True, noise_rotate=rng_eval.choice([1, 2, -1, -2]))
+            generated["eval"] += 1
+
+        for i in range(2):                          # 2 heavy scan (4-6°)
+            data, gt = generate_bol(320 + i, "eval")
+            save_document(data, gt, _make_pdf_bol, f"bol_eval_scan_heavy_{i:02d}",
+                          noisy=True, noise_rotate=rng_eval.choice([4, -5, 6, -4]))
+            generated["eval"] += 1
+
+        for i in range(2):                          # 2 missing BL number
+            data, gt = generate_bol(330 + i, "eval", introduce_issues=["missing_bl_number"])
+            save_document(data, gt, _make_pdf_bol, f"bol_eval_missing_bl_{i:02d}")
+            generated["eval"] += 1
+
+        for i in range(2):                          # 2 wrong consignee
+            data, gt = generate_bol(340 + i, "eval", introduce_issues=["wrong_consignee"])
+            save_document(data, gt, _make_pdf_bol, f"bol_eval_wrong_consignee_{i:02d}")
+            generated["eval"] += 1
+
+        data, gt = generate_bol(350, "eval")        # 1 extra clean
+        save_document(data, gt, _make_pdf_bol, "bol_eval_extra_00")
+        generated["eval"] += 1
+
+        data, gt = generate_bol(351, "eval")        # 1 multi-container (3 containers)
+        data["container_numbers"] = [random_container() for _ in range(3)]
+        data["seal_numbers"]      = [random_seal()      for _ in data["container_numbers"]]
+        save_document(data, gt, _make_pdf_bol, "bol_eval_extra_01")
+        generated["eval"] += 1
+
+        # ── 20 Commercial Invoices ────────────────────────────────────────────
+        eval_currencies = (
+            ["USD"] * 4 + ["EUR"] * 4 +
+            ["USD"] * 4 + ["GBP"] * 4 +
+            ["EUR"] * 4
+        )
+        eval_po_totals = [
+            12000, 25000,  8500, 40000,   # exact match
+            15000,  9800, 32000,  6500,   # small mismatch
+            18000, 11000, 27500, 50000,   # medium mismatch
+             7500, 22000, 35000, 14000,   # large mismatch
+            19500,  8200, 31000, 44000,   # wrong line total
+        ]
+        eval_invoice_scenarios = (
+            [[]]               * 4 +
+            [["small_mismatch"]]  * 4 +
+            [["medium_mismatch"]] * 4 +
+            [["wrong_total"]]     * 4 +
+            [["wrong_line_total"]] * 4
+        )
+
+        for i in range(20):
+            po_num   = random_po_number()
+            currency = eval_currencies[i]
+            po_total = eval_po_totals[i]
+            supplier = COMPANIES[i % len(COMPANIES)]
+            save_po(po_num, po_total, currency, supplier, 300 + i)
+            data, gt = generate_invoice(
+                400 + i, "eval", po_num, po_total, currency,
+                introduce_issues=eval_invoice_scenarios[i]
+            )
+            save_document(data, gt, _make_pdf_invoice, f"invoice_eval_{i:02d}")
+            generated["eval"] += 1
+
+        # ── 15 Packing Lists ──────────────────────────────────────────────────
+        for i in range(5):                          # 5 clean digital
+            data, gt = generate_packing_list(500 + i, "eval")
+            save_document(data, gt, _make_pdf_packing, f"pl_eval_{i:02d}")
+            generated["eval"] += 1
+
+        for i in range(2):                          # 2 mild scan
+            data, gt = generate_packing_list(510 + i, "eval")
+            save_document(data, gt, _make_pdf_packing, f"pl_eval_scan_mild_{i:02d}",
+                          noisy=True, noise_rotate=rng_eval.choice([1, 2, -1]))
+            generated["eval"] += 1
+
+        for i in range(2):                          # 2 heavy scan
+            data, gt = generate_packing_list(520 + i, "eval")
+            save_document(data, gt, _make_pdf_packing, f"pl_eval_scan_heavy_{i:02d}",
+                          noisy=True, noise_rotate=rng_eval.choice([4, -5, 6]))
+            generated["eval"] += 1
+
+        for i in range(3):                          # 3 wrong weight
+            data, gt = generate_packing_list(530 + i, "eval", introduce_issues=["wrong_weight"])
+            save_document(data, gt, _make_pdf_packing, f"pl_eval_wrong_weight_{i:02d}")
+            generated["eval"] += 1
+
+        for i in range(3):                          # 3 missing PL number
+            data, gt = generate_packing_list(540 + i, "eval", introduce_issues=["missing_pl_number"])
+            save_document(data, gt, _make_pdf_packing, f"pl_eval_missing_pl_{i:02d}")
+            generated["eval"] += 1
+
+    finally:
+        random.random  = _orig_random
+        random.randint = _orig_randint
+        random.uniform = _orig_uniform
+        random.choice  = _orig_choice
+
+    print(f"  ✓ Eval split:  {generated['eval']} documents in data/synthetic/eval/")
+    print("  ⚠  EVAL SPLIT IS HELD OUT — never used for prompt tuning.\n")
+
     # Write a manifest
     manifest = {
         "train_count": generated["train"],
-        "test_count": generated["test"],
-        "total": generated["train"] + generated["test"],
-        "note": "Test split is held out. Never tune prompts on test documents.",
+        "test_count":  generated["test"],
+        "eval_count":  generated.get("eval", 0),
+        "total": generated["train"] + generated["test"] + generated.get("eval", 0),
+        "note": "Test and eval splits are held out. Never tune prompts on these documents.",
         "splits": {
             "train": [f.name for f in sorted(TRAIN_DIR.glob("*.json"))],
-            "test": [f.name for f in sorted(TEST_DIR.glob("*.json"))],
+            "test":  [f.name for f in sorted(TEST_DIR.glob("*.json"))],
+            "eval":  [f.name for f in sorted(EVAL_DIR.glob("*.json"))],
         }
     }
     (ROOT / "manifest.json").write_text(json.dumps(manifest, indent=2))

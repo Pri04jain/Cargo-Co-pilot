@@ -1,0 +1,18 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "train",
+  "expected_fields": {
+    "invoice_number": "INV-2024107",
+    "currency": "USD",
+    "total_amount": "35650.0",
+    "po_reference": "PO-9602-B"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "wrong_total"
+  ],
+  "po_number": "PO-9602-B",
+  "po_total": 31000,
+  "po_currency": "USD",
+  "filename": "invoice_train_07.pdf"
+}

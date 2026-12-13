@@ -1,0 +1,18 @@
+{
+  "doc_type": "bill_of_lading",
+  "split": "eval",
+  "expected_fields": {
+    "bl_number": "BL2024300",
+    "vessel": "MSC AURORA",
+    "port_of_loading": "PORT KLANG",
+    "port_of_discharge": "ROTTERDAM",
+    "gross_weight": "22996.8",
+    "weight_unit": "KG"
+  },
+  "expected_routing": "auto_approve",
+  "issues": [],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "bol_eval_00.pdf"
+}

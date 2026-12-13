@@ -1,0 +1,18 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "test",
+  "expected_fields": {
+    "invoice_number": "INV-2024152",
+    "currency": "USD",
+    "total_amount": "40250.0",
+    "po_reference": "PO-3676-C"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "wrong_total"
+  ],
+  "po_number": "PO-3676-C",
+  "po_total": 35000,
+  "po_currency": "USD",
+  "filename": "invoice_test_02.pdf"
+}

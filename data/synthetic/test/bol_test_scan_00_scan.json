@@ -1,0 +1,22 @@
+{
+  "doc_type": "bill_of_lading",
+  "split": "test",
+  "expected_fields": {
+    "bl_number": "BL2024052",
+    "vessel": "CMA CGM VOLTAIRE",
+    "port_of_loading": "ROTTERDAM",
+    "port_of_discharge": "SHANGHAI",
+    "gross_weight": "20268.4",
+    "weight_unit": "KG"
+  },
+  "expected_routing": "auto_approve",
+  "issues": [],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "bol_test_scan_00_scan.png",
+  "scan_conditions": {
+    "rotation": 3,
+    "noise": true
+  }
+}

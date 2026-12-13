@@ -1,0 +1,18 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "train",
+  "expected_fields": {
+    "invoice_number": "INV-2024103",
+    "currency": "USD",
+    "total_amount": "45450.0",
+    "po_reference": "PO-6428-A"
+  },
+  "expected_routing": "auto_approve",
+  "issues": [
+    "small_mismatch"
+  ],
+  "po_number": "PO-6428-A",
+  "po_total": 45000,
+  "po_currency": "USD",
+  "filename": "invoice_train_03.pdf"
+}

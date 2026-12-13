@@ -1,0 +1,20 @@
+{
+  "doc_type": "bill_of_lading",
+  "split": "test",
+  "expected_fields": {
+    "bl_number": "BL2024051",
+    "vessel": "MAERSK ELDORADO",
+    "port_of_loading": "LONG BEACH",
+    "port_of_discharge": "MELBOURNE",
+    "gross_weight": "5294.6",
+    "weight_unit": "KG"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "wrong_consignee"
+  ],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "bol_test_01.pdf"
+}

@@ -1,0 +1,20 @@
+{
+  "doc_type": "bill_of_lading",
+  "split": "eval",
+  "expected_fields": {
+    "bl_number": "",
+    "vessel": "MSC AURORA",
+    "port_of_loading": "LOS ANGELES",
+    "port_of_discharge": "SYDNEY",
+    "gross_weight": "9993.7",
+    "weight_unit": "KG"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "missing_bl_number"
+  ],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "bol_eval_missing_bl_00.pdf"
+}

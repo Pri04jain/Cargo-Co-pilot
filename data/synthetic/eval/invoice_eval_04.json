@@ -1,0 +1,18 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "eval",
+  "expected_fields": {
+    "invoice_number": "INV-2024404",
+    "currency": "EUR",
+    "total_amount": "15150.0",
+    "po_reference": "PO-4023-C"
+  },
+  "expected_routing": "auto_approve",
+  "issues": [
+    "small_mismatch"
+  ],
+  "po_number": "PO-4023-C",
+  "po_total": 15000,
+  "po_currency": "EUR",
+  "filename": "invoice_eval_04.pdf"
+}

@@ -744,7 +744,7 @@ def generate_report(results: EvalResults, output_path: str):
 async def main():
     """Main entry point."""
     parser = argparse.ArgumentParser(description="Run Cargo Copilot evaluation")
-    parser.add_argument("--split", choices=["train", "test", "retest"], default="test",
+    parser.add_argument("--split", choices=["train", "test", "retest", "eval"], default="test",
                        help="Data split to evaluate on")
     parser.add_argument("--model", default="gpt-4o-mini", 
                        help="Model to use for evaluation")

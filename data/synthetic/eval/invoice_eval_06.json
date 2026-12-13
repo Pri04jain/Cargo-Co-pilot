@@ -1,0 +1,18 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "eval",
+  "expected_fields": {
+    "invoice_number": "INV-2024406",
+    "currency": "EUR",
+    "total_amount": "32320.0",
+    "po_reference": "PO-6009-A"
+  },
+  "expected_routing": "auto_approve",
+  "issues": [
+    "small_mismatch"
+  ],
+  "po_number": "PO-6009-A",
+  "po_total": 32000,
+  "po_currency": "EUR",
+  "filename": "invoice_eval_06.pdf"
+}

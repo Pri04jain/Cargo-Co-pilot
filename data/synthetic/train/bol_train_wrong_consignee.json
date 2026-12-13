@@ -1,0 +1,20 @@
+{
+  "doc_type": "bill_of_lading",
+  "split": "train",
+  "expected_fields": {
+    "bl_number": "BL2024021",
+    "vessel": "MAERSK ELDORADO",
+    "port_of_loading": "LAEM CHABANG",
+    "port_of_discharge": "HAMBURG",
+    "gross_weight": "10816.0",
+    "weight_unit": "KG"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "wrong_consignee"
+  ],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "bol_train_wrong_consignee.pdf"
+}

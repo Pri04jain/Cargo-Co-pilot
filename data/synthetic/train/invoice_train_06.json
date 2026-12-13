@@ -1,0 +1,18 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "train",
+  "expected_fields": {
+    "invoice_number": "INV-2024106",
+    "currency": "EUR",
+    "total_amount": "11270.0",
+    "po_reference": "PO-7960-A"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "wrong_total"
+  ],
+  "po_number": "PO-7960-A",
+  "po_total": 9800,
+  "po_currency": "EUR",
+  "filename": "invoice_train_06.pdf"
+}

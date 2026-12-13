@@ -1,0 +1,17 @@
+{
+  "doc_type": "packing_list",
+  "split": "train",
+  "expected_fields": {
+    "packing_list_number": "PL-2024220",
+    "total_packages": "8",
+    "total_gross_weight": "1179.6"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "wrong_weight"
+  ],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "pl_train_wrong_weight.pdf"
+}
