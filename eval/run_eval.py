@@ -120,8 +120,17 @@ class EvaluationHarness:
         resp = _requests.post(
             f"{self.config.api_base_url}/api/v1/auth/refresh",
             json={"refresh_token": self._refresh_token},
-            timeout=10,
+            timeout=30,
         )
+        if resp.status_code != 200:
+            # API may still be warming up after sleep — retry once after 10s
+            import time as _time
+            _time.sleep(10)
+            resp = _requests.post(
+                f"{self.config.api_base_url}/api/v1/auth/refresh",
+                json={"refresh_token": self._refresh_token},
+                timeout=30,
+            )
         if resp.status_code != 200:
             raise RuntimeError(f"Token refresh failed: {resp.status_code} - {resp.text[:200]}")
         data = resp.json()
@@ -744,7 +753,7 @@ def generate_report(results: EvalResults, output_path: str):
 async def main():
     """Main entry point."""
     parser = argparse.ArgumentParser(description="Run Cargo Copilot evaluation")
-    parser.add_argument("--split", choices=["train", "test", "retest", "eval"], default="test",
+    parser.add_argument("--split", choices=["train", "test", "retest", "eval", "eval_retry"], default="test",
                        help="Data split to evaluate on")
     parser.add_argument("--model", default="gpt-4o-mini", 
                        help="Model to use for evaluation")

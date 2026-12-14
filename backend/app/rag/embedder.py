@@ -2,7 +2,7 @@
 Embedding client — turns text chunks into dense vectors for pgvector search.
 
 Uses OpenAI's text-embedding-3-small by default:
-  - 1536 dimensions (matches EMBEDDING_DIM in models/chunk.py)
+  - dimension taken from EMBEDDING_DIM env / settings (768 for nomic-embed-text)
   - Fast and cheap (~$0.02 per 1M tokens)
   - Can be swapped for a local model by changing EMBEDDING_MODEL env var
 

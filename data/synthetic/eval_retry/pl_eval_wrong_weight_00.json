@@ -1,0 +1,17 @@
+{
+  "doc_type": "packing_list",
+  "split": "eval",
+  "expected_fields": {
+    "packing_list_number": "PL-2024530",
+    "total_packages": "4",
+    "total_gross_weight": "655.4"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "wrong_weight"
+  ],
+  "po_number": null,
+  "po_total": null,
+  "po_currency": null,
+  "filename": "pl_eval_wrong_weight_00.pdf"
+}

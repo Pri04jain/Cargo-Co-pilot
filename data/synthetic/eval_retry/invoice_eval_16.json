@@ -1,0 +1,18 @@
+{
+  "doc_type": "commercial_invoice",
+  "split": "eval",
+  "expected_fields": {
+    "invoice_number": "INV-2024416",
+    "currency": "EUR",
+    "total_amount": "19500",
+    "po_reference": "PO-6142-A"
+  },
+  "expected_routing": "exception_queue",
+  "issues": [
+    "wrong_line_total"
+  ],
+  "po_number": "PO-6142-A",
+  "po_total": 19500,
+  "po_currency": "EUR",
+  "filename": "invoice_eval_16.pdf"
+}
