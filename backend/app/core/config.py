@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     llm_base_url: str = ""           # optional — OpenAI-compatible endpoints (Groq, Ollama, vLLM, etc.)
     llm_api_key: str = ""
     llm_max_retries: int = 3
-    llm_timeout_seconds: int = 60
+    llm_timeout_seconds: int = 120   # increased from 60 — local 3B models can be slow on first token
 
     # ── Embeddings ────────────────────────────────────────────────────────────
     embedding_model: str = "nomic-embed-text"

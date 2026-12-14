@@ -270,6 +270,20 @@ def _check_invoice_math(schema: CommercialInvoiceSchema) -> list[CheckResult]:
 
     computed_subtotal = round(computed_subtotal, 2)
 
+    # Sanity check: if computed subtotal is less than 30% of the stated total,
+    # the line items are probably incomplete (truncated extraction).
+    # In that case skip the math check to avoid a false ERROR that queues a retry.
+    total_for_check = validate_numeric(total_str) if total_str else None
+    if total_for_check and computed_subtotal < total_for_check * 0.30:
+        results.append(fail_check(
+            "line_items_possibly_incomplete",
+            f"Line items sum ({computed_subtotal:.2f}) is less than 30% of invoice total "
+            f"({total_for_check:.2f}) — extraction may be incomplete. Math check skipped.",
+            Severity.WARNING,
+            field_name="line_items",
+        ))
+        return results
+
     # Check subtotal matches sum of line items
     if subtotal is not None:
         diff = abs(computed_subtotal - subtotal)

@@ -29,6 +29,13 @@ VALID_CURRENCY_CODES = {
     "USD", "EUR", "GBP", "JPY", "CNY", "HKD", "SGD", "AUD", "CAD",
     "CHF", "KRW", "INR", "BRL", "MXN", "THB", "MYR", "IDR", "VND",
     "NZD", "SEK", "NOK", "DKK", "AED", "SAR",
+    # Common informal / regional codes seen on shipping documents
+    "RMB",   # informal name for CNY, widely used on Chinese invoices
+    "CNH",   # offshore RMB
+    "RUB",   # Russian ruble
+    "TRY",   # Turkish lira
+    "ZAR",   # South African rand
+    "PLN",   # Polish zloty
 }
 
 # ── HS code: minimum 6 digits, may contain dots ───────────────────────────────

@@ -187,6 +187,8 @@ def _ground_all_fields(
     flat = _flatten_fields(schema)
     for field_name, field_obj in flat:
         if field_obj is None or field_obj.value is None:
+            # Skip null-value fields — they were not extracted, retrying won't help.
+            # Required-field checks are handled by the validator instead.
             continue
         grounded = ground_field(field_obj, words_by_page)
         grounded_fields[field_name] = grounded

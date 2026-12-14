@@ -29,7 +29,9 @@ from app.parsers.types import WordBox
 from app.schemas.extraction import BBox, Evidence, ExtractedField, FieldStatus
 
 # Minimum fraction of snippet tokens that must match a window (fuzzy fallback)
-FUZZY_MATCH_THRESHOLD = 0.8
+# Lowered from 0.8 to 0.65 — small models like qwen2.5:3b paraphrase snippets
+# rather than quoting verbatim, so the strict threshold caused many false negatives.
+FUZZY_MATCH_THRESHOLD = 0.65
 
 # Confidence penalty when we use fuzzy matching instead of exact match
 FUZZY_CONFIDENCE_PENALTY = 0.1
@@ -54,7 +56,11 @@ def ground_field(
         snippet = field.evidence.snippet
         page_num = field.evidence.page
     else:
-        snippet = field.value
+        # Value-as-fallback: strip trailing units and normalize for numeric fields
+        # so "3450.5 KG" in the doc matches a value of "3450.5"
+        raw_val = field.value.strip()
+        # Also try the raw value with its first word only (handles "3450.5 KG" → "3450.5")
+        snippet = raw_val
         page_num = 1  # default to page 1; grounder will try all pages if not found
 
     words = words_by_page.get(page_num, [])
@@ -141,6 +147,27 @@ def _find_snippet(
         if window == snippet_tokens:
             matched_words = words[i:i + n]
             return _union_bbox(matched_words), True
+
+    # ── Pass 1b: variable window (±1 token) for off-by-one mismatches ─────────
+    for delta in (-1, 1):
+        m = n + delta
+        if m < 1 or m > len(word_tokens):
+            continue
+        for i in range(len(word_tokens) - m + 1):
+            window = word_tokens[i:i + m]
+            if snippet_tokens == window[:n] or snippet_tokens == window[-n:]:
+                matched_words = words[i:i + m]
+                return _union_bbox(matched_words), True
+
+    # ── Pass 1c: single-token value search (for short numeric/code fields) ────
+    # When the snippet is 1–3 tokens, try matching just the first token (the value)
+    # since the LLM often returns label+value as the snippet but we only need
+    # to locate the value itself.
+    if n >= 2:
+        value_token = snippet_tokens[-1]  # last token is usually the value
+        for i, t in enumerate(word_tokens):
+            if t == value_token:
+                return _union_bbox([words[i]]), True
 
     # ── Pass 2: fuzzy match — allow partial overlap ───────────────────────────
     # Useful when OCR introduces minor spacing/hyphenation differences

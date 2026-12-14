@@ -220,7 +220,7 @@ class LLMClient:
     @retry(
         retry=retry_if_exception_type(Exception),
         wait=wait_exponential(multiplier=1, min=2, max=30),
-        stop=stop_after_attempt(3),
+        stop=stop_after_attempt(settings.llm_max_retries),
         reraise=True,
     )
     def _call_with_retry(
@@ -247,8 +247,10 @@ class LLMClient:
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
-        # Structured JSON output — only supported on certain models
-        if response_format:
+        # Structured JSON output — only supported on hosted OpenAI endpoints.
+        # Ollama and other OpenAI-compatible local endpoints only support
+        # json_object mode (not json_schema with strict:true).
+        if response_format and not settings.llm_base_url:
             kwargs["response_format"] = {
                 "type": "json_schema",
                 "json_schema": {
@@ -257,9 +259,9 @@ class LLMClient:
                     "schema": response_format,
                 },
             }
-        elif settings.llm_base_url:
-            # OpenAI-compatible endpoints (Ollama, Groq, vLLM, etc.): force JSON
-            # mode so small models emit syntactically valid JSON instead of prose.
+        elif settings.llm_base_url or response_format:
+            # Local/compatible endpoint or any call that wants JSON structure:
+            # use json_object — the schema is already in the prompt text.
             kwargs["response_format"] = {"type": "json_object"}
         return self._client.chat.completions.create(**kwargs)
 
