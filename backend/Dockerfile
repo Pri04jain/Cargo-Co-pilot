@@ -13,7 +13,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Railway builds from the repo root, so all COPY paths are relative to repo root.
-# Install Python deps first for layer caching.
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
@@ -27,10 +26,6 @@ COPY rules/ /app/rules/
 # Create upload directory
 RUN mkdir -p /data/uploads
 
-# Make scripts executable
-RUN chmod +x scripts/demo_data.py 2>/dev/null || true
-RUN chmod +x start.sh
-
 EXPOSE 8000
 
-CMD ["bash", "start.sh"]
+CMD ["sh", "-c", "echo 'DB prefix:' ${DATABASE_URL:0:35} && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
