@@ -12,12 +12,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Install Python deps first (cached layer unless requirements change)
-COPY requirements.txt .
+# Railway builds from the repo root, so all COPY paths are relative to repo root.
+# Install Python deps first for layer caching.
+COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application code
-COPY . .
+# Copy backend application code
+COPY backend/ .
+
+# Copy prompts and rules referenced at runtime
+COPY prompts/ /app/prompts/
+COPY rules/ /app/rules/
 
 # Create upload directory
 RUN mkdir -p /data/uploads
