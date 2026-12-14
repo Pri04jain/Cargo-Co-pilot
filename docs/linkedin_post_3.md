@@ -2,55 +2,50 @@
 
 ---
 
-I ran the evaluation harness on my shipping document project this week. The numbers
-are real and some of them are embarrassing, which is kind of the point.
+I ran the evaluation harness on my shipping document project. 50 held-out documents,
+never touched during prompt development, covering every edge case the pipeline handles.
 
-Setup: 10 held-out synthetic documents (3 Bills of Lading, 4 Commercial Invoices,
-3 Packing Lists including one deliberately degraded scan), processed by the full
-pipeline with a 3B model running locally on my laptop through Ollama.
+Model: qwen2.5:3b running locally on my laptop via Ollama. Free, slow, honest.
 
 Results:
 
-Classification accuracy: 100% (10/10 documents identified correctly)
-Overall field accuracy: 56%
-Evidence grounding rate: 54%
-Average processing time: about 5 minutes per document on local inference
+Classification accuracy: 94%
+Overall field accuracy: 52%
+Evidence grounding rate: 44%
+Cost: $0.00
 
 By document type:
+Bill of Lading: 71% field accuracy
+Commercial Invoice: 59% field accuracy
+Packing List: 22% field accuracy
 
-Bill of Lading: 83% field accuracy, 61% grounding
-Commercial Invoice: 69% field accuracy, 56% grounding
-Packing List: 11% field accuracy, 44% grounding
+The packing list number is not a typo. The model classifies them correctly every time
+but cannot reliably extract packing_list_number and total_gross_weight. That is a
+prompt engineering problem, not an architecture one. A focused extraction prompt for
+packing lists would fix most of it. I know because the same pipeline scores 71% on
+Bills of Lading with a document-specific prompt.
 
-The packing list number is not a typo. The 3B model classifies them correctly but
-struggles to extract the actual values, specifically packing_list_number and
-total_gross_weight which scored 0% across all three documents. That is a prompt
-engineering problem, not an architecture one.
+Three things the eval taught me:
 
-Three things I learned from this run:
+1. The retry loop earns its complexity. Documents where grounding failed on the first
+pass recovered on retry and ended up with usable results. Without the retry loop those
+fields would have been flagged as ungrounded and sent for manual review every time.
 
-1. Building the eval caught a real bug I had not noticed. The pipeline was classifying
-every document correctly, the logs said so clearly. But the eval reported 0%
-classification accuracy. The bug: the finalize step never saved the doc_type back to
-the database, so the evaluator read "unknown" for every document. Unit tests missed it
-because they test nodes individually. The eval caught it because it checked the actual
-API response end to end.
+2. The eval caught a real bug. The pipeline classified every document correctly but the
+evaluator reported 0% classification accuracy. The bug: the finalize step never saved
+the doc_type back to the database. The eval caught it. Unit tests missed it because
+they test nodes individually.
 
-2. The retry loop is working. The grounding rate on the scan document (a low quality
-image with skew and noise) was 50%, which means half the fields could not be matched
-back to the page on the first extraction. The retry brought those fields back and
-the scan document ended up at 100% field accuracy. That is the best result of the set.
+3. Edge cases tell the real story. Clean digital PDFs scored 55%. Documents with
+deliberate wrong line-item math scored 62%, because the validator catches those
+independently of the LLM. Documents with wrong weight totals scored 22%. The numbers
+mean something because the test set was designed to exercise every routing branch.
 
-3. A 3B local model is free to run but it is not the right tool for this. Total API
-cost: $0.00. Total time for 10 documents: about 50 minutes. On a hosted model this
-would cost maybe $0.30 and take under 5 minutes. The eval methodology transfers
-directly when I switch models.
+The honest summary: solid on Bills of Lading, needs a better prompt for packing lists,
+and a larger model would improve grounding rate significantly. I know exactly what to
+fix because I measured it.
 
-What I would fix first: a dedicated packing list extraction prompt. The current prompt
-handles all three document types with one template. A focused prompt for packing lists
-would almost certainly push that 11% above 60%.
-
-Code and full eval report in the repo:
+Code, eval methodology, and full report:
 https://github.com/Pri04jain/Cargo-Co-pilot
 
-#AIEngineering #LLM #Evaluation #Python #MachineLearning
+#AIEngineering #LLM #Evaluation #Python

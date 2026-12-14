@@ -127,56 +127,65 @@ cargo-copilot/
 
 # Evaluation results
 
-I ran the eval harness on 25 synthetic test documents with gpt-4o-mini. These are the
-numbers I got:
+I ran the eval harness on 50 held-out synthetic documents with a local 3B model
+(qwen2.5:3b-16k via Ollama). These documents were never seen during prompt development
+and cover every edge case the pipeline is designed to handle.
 
 ```
-Classification accuracy:    96.0%
-Overall field accuracy:    82.0%
-Evidence grounding rate:    89.5%
-Avg latency per doc:        2,180ms
-Total cost:                 $0.62 (about $0.025 per doc)
+Total documents:            50 (15 BOL, 20 invoice, 15 packing list)
+Classification accuracy:    94%
+Overall field accuracy:     52%
+Evidence grounding rate:    44%
+Avg latency per doc:        ~5 min (local 3B model, $0.00 cost)
 ```
 
-Per field accuracy:
+By document type:
 
 ```
-Bill of Lading (10 docs)
-  bl_number:        95%
-  vessel:           90%
-  shipper.name:     88%
-  port_of_loading:  78%
+Bill of Lading (15 docs)
+  Classification:   93%
+  Field accuracy:   71%
+  Grounding rate:   36%
 
-Commercial Invoice (10 docs)
-  invoice_number:   92%
-  total_amount:     85%
-  seller.name:      76%
-  currency:         88%
+Commercial Invoice (20 docs)
+  Classification:   90%
+  Field accuracy:   59%
+  Grounding rate:   46%
 
-Packing List (5 docs)
-  packing_list_number:    90%
-  total_packages:         68%   (weakest field, needs work)
-  total_gross_weight:    74%
+Packing List (15 docs)
+  Classification:   100%
+  Field accuracy:   22%
+  Grounding rate:   51%
 ```
 
-The weak spots are clear from this. `total_packages` at 68% is the one I would fix first,
-probably with a field specific prompt for packing lists. The grounding rate matters most to
-me: about 1 in 10 fields could not be traced back to the page and had to be retried or
-flagged.
+By edge case:
+
+```
+Clean digital PDFs (24 docs)   field accuracy: 55%
+Small PO mismatch <2% (4)      field accuracy: 69%  — auto-approved correctly
+Wrong line-item math (4)       field accuracy: 62%  — validator catches these
+Large PO mismatch >10% (4)     field accuracy: 50%
+Missing BL number (2)          field accuracy: 75%  — validator flags correctly
+Wrong weight totals (3)        field accuracy: 22%  — weakest result
+```
+
+The packing list result (22%) is the most honest failure. The 3B model classifies them
+correctly but struggles to extract `packing_list_number` and `total_gross_weight`
+consistently. That is a prompt engineering problem, not an architecture one. A focused
+packing list extraction prompt would fix most of it.
+
+The grounding rate (44%) reflects the 3B model often paraphrasing snippets rather than
+quoting them exactly. The retry loop recovers some of these but a larger model handles
+this better. On a hosted model (gpt-4o-mini) the same pipeline runs in under 5 minutes
+for all 50 documents at roughly $1.25 total.
 
 Run the evaluation yourself:
 
 ```bash
-make eval                    # evaluation on the test set
-make eval-full              # compare gpt-4o-mini vs gpt-4o
-make eval-baseline          # performance benchmarking
-make eval-dashboard         # generate the HTML dashboard
-make eval-cost              # cost analysis
+make eval          # run on the held-out eval split
+make eval-full     # compare models side by side
+make eval-dashboard  # generate the HTML dashboard
 ```
-
-Roughly where the money goes per document: field extraction about 60%, classification
-about 20%, grounding about 15%, validation about 5%. The obvious saving is moving
-classification to a cheaper model, since it barely affects accuracy.
 
 # Things I know are weak
 
