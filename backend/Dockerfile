@@ -29,5 +29,8 @@ RUN mkdir -p /data/uploads
 
 # Make scripts executable
 RUN chmod +x scripts/demo_data.py 2>/dev/null || true
+RUN chmod +x start.sh
 
 EXPOSE 8000
+
+CMD ["bash", "start.sh"]
