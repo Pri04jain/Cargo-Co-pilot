@@ -29,12 +29,12 @@ If the document contains the line:
 
 Then the correct output for bl_number is:
 ```json
-"bl_number": {
+"bl_number": {{
   "value": "BL2024050",
   "confidence": 0.98,
-  "evidence": {"page": 1, "snippet": "B/L Number: BL2024050"},
+  "evidence": {{"page": 1, "snippet": "B/L Number: BL2024050"}},
   "status": "ungrounded"
-}
+}}
 ```
 Notice the snippet includes the label and the value exactly as printed.
 

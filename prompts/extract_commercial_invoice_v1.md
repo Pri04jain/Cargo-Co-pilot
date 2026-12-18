@@ -28,12 +28,12 @@ If the document contains the line:
 
 Then the correct output for currency is:
 ```json
-"currency": {
+"currency": {{
   "value": "USD",
   "confidence": 0.99,
-  "evidence": {"page": 1, "snippet": "Currency: USD"},
+  "evidence": {{"page": 1, "snippet": "Currency: USD"}},
   "status": "ungrounded"
-}
+}}
 ```
 
 ## JSON Output Format Requirements

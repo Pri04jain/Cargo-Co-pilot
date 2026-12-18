@@ -26,27 +26,27 @@ If the document contains:
 
 Correct output (excerpt):
 ```json
-"packing_list_number": {
+"packing_list_number": {{
   "value": "PL-2024001",
   "confidence": 0.98,
-  "evidence": {"page": 1, "snippet": "Packing List No.: PL-2024001"},
+  "evidence": {{"page": 1, "snippet": "Packing List No.: PL-2024001"}},
   "status": "ungrounded"
-},
-"total_gross_weight": {
+}},
+"total_gross_weight": {{
   "value": "350.0",
   "confidence": 0.97,
-  "evidence": {"page": 1, "snippet": "Total Gross Weight: 350.0 kg"},
+  "evidence": {{"page": 1, "snippet": "Total Gross Weight: 350.0 kg"}},
   "status": "ungrounded"
-},
+}},
 "packages": [
-  {
-    "package_id": {"value": "CTN-001", "confidence": 0.99, "evidence": {"page": 1, "snippet": "CTN-001"}, "status": "ungrounded"},
-    "description": {"value": "Mixed goods", "confidence": 0.95, "evidence": {"page": 1, "snippet": "Mixed goods"}, "status": "ungrounded"},
-    "quantity": {"value": "20", "confidence": 0.99, "evidence": {"page": 1, "snippet": "20"}, "status": "ungrounded"},
-    "net_weight": {"value": "55.2", "confidence": 0.97, "evidence": {"page": 1, "snippet": "55.2 kg"}, "status": "ungrounded"},
-    "gross_weight": {"value": "60.0", "confidence": 0.97, "evidence": {"page": 1, "snippet": "60.0 kg"}, "status": "ungrounded"},
-    "dimensions": {"value": "60x40x50 cm", "confidence": 0.95, "evidence": {"page": 1, "snippet": "60x40x50 cm"}, "status": "ungrounded"}
-  }
+  {{
+    "package_id": {{"value": "CTN-001", "confidence": 0.99, "evidence": {{"page": 1, "snippet": "CTN-001"}}, "status": "ungrounded"}},
+    "description": {{"value": "Mixed goods", "confidence": 0.95, "evidence": {{"page": 1, "snippet": "Mixed goods"}}, "status": "ungrounded"}},
+    "quantity": {{"value": "20", "confidence": 0.99, "evidence": {{"page": 1, "snippet": "20"}}, "status": "ungrounded"}},
+    "net_weight": {{"value": "55.2", "confidence": 0.97, "evidence": {{"page": 1, "snippet": "55.2 kg"}}, "status": "ungrounded"}},
+    "gross_weight": {{"value": "60.0", "confidence": 0.97, "evidence": {{"page": 1, "snippet": "60.0 kg"}}, "status": "ungrounded"}},
+    "dimensions": {{"value": "60x40x50 cm", "confidence": 0.95, "evidence": {{"page": 1, "snippet": "60x40x50 cm"}}, "status": "ungrounded"}}
+  }}
 ]
 ```
 
