@@ -1,0 +1,22 @@
+# Keep the backend build context small — only backend/, prompts/, rules/
+# are needed by backend/Dockerfile.
+*
+!backend/
+!prompts/
+!rules/
+
+# Inside allowed dirs, still skip junk
+backend/__pycache__
+backend/**/__pycache__
+backend/.pytest_cache
+backend/*.db
+
+# Never send these to the builder
+.git
+.github
+kiro-backup-pre-fix
+data
+docs
+eval
+frontend
+scripts
