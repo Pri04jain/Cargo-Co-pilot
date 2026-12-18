@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
-from app.api.routes import auth, chat, documents, files, health, rules, sse
+from app.api.routes import auth, chat, documents, files, health, metrics, rules, sse
 
 logger = get_logger(__name__)
 
@@ -82,3 +82,4 @@ app.include_router(files.router, prefix="/api/v1/documents", tags=["files"])
 app.include_router(sse.router, prefix="/api/v1/documents", tags=["events"])
 app.include_router(rules.router, prefix="/api/v1/rules", tags=["rules"])
 app.include_router(chat.router, prefix="/api/v1/chat", tags=["chat"])
+app.include_router(metrics.router, prefix="/api/v1/metrics", tags=["metrics"])

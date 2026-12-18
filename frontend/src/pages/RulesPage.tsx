@@ -112,7 +112,7 @@ export default function RulesPage() {
               onChange={(e) => setSelectedFile(e.target.value)}
               className="appearance-none border border-gray-300 rounded-lg px-4 py-2 pr-8 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              {(fileList?.files ?? ["default_rules.yaml"]).map((f) => (
+              {[...new Set(fileList?.files ?? ["default_rules.yaml"])].map((f) => (
                 <option key={f} value={f}>{f}</option>
               ))}
             </select>
@@ -122,7 +122,7 @@ export default function RulesPage() {
 
         <div className="flex gap-6 flex-1 min-h-0">
           {/* Editor panel */}
-          <div className="flex-1 flex flex-col">
+          <div className="flex-1 flex flex-col min-w-[560px]">
             <div className="flex items-center justify-between mb-2">
               <span className="text-sm font-medium text-gray-700">YAML Editor</span>
               <div className="flex items-center gap-2">
@@ -182,11 +182,19 @@ export default function RulesPage() {
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">— choose a document —</option>
-                  {(docsData?.items ?? []).map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.original_filename.slice(0, 35)}
-                    </option>
-                  ))}
+                  {(() => {
+                    const seenNames = new Set<string>();
+                    const dedupedDocs = (docsData?.items ?? []).filter((d: any) => {
+                      if (seenNames.has(d.original_filename)) return false;
+                      seenNames.add(d.original_filename);
+                      return true;
+                    });
+                    return dedupedDocs.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.original_filename.slice(0, 40)}
+                      </option>
+                    ));
+                  })()}
                 </select>
               </div>
 

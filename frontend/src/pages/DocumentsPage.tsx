@@ -118,7 +118,19 @@ export default function DocumentsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {data.items.map((doc: Document) => (
+                {(() => {
+                  // Dedupe by filename, keep the newest upload of each
+                  const seen = new Set<string>();
+                  const counts = new Map<string, number>();
+                  (data.items ?? []).forEach((d: Document) =>
+                    counts.set(d.original_filename, (counts.get(d.original_filename) ?? 0) + 1)
+                  );
+                  const rows = (data.items ?? []).filter((d: Document) => {
+                    if (seen.has(d.original_filename)) return false;
+                    seen.add(d.original_filename);
+                    return true;
+                  });
+                  return rows.map((doc: Document) => (
                   <tr
                     key={doc.id}
                     onClick={() => navigate(`/documents/${doc.id}`)}
@@ -126,6 +138,11 @@ export default function DocumentsPage() {
                   >
                     <td className="px-4 py-3 font-medium text-gray-900 max-w-xs">
                       <p className="truncate">{doc.original_filename}</p>
+                      {(counts.get(doc.original_filename) ?? 0) > 1 && (
+                        <span className="text-xs text-gray-400">
+                          {(counts.get(doc.original_filename) ?? 0)} uploads
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-gray-500 capitalize whitespace-nowrap">
                       {doc.doc_type.replace(/_/g, " ")}
@@ -137,8 +154,10 @@ export default function DocumentsPage() {
                       <ConfidencePill value={doc.overall_confidence} />
                     </td>
                     <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
-                      {doc.total_cost_usd != null
+                      {doc.total_cost_usd != null && doc.total_cost_usd > 0
                         ? `$${doc.total_cost_usd.toFixed(4)}`
+                        : doc.total_cost_usd != null
+                        ? "local"
                         : "—"}
                     </td>
                     <td className="px-4 py-3 text-gray-400 whitespace-nowrap">
@@ -148,7 +167,8 @@ export default function DocumentsPage() {
                       <ChevronRight className="w-4 h-4 text-gray-300" />
                     </td>
                   </tr>
-                ))}
+                  ));
+                })()}
               </tbody>
             </table>
           </div>

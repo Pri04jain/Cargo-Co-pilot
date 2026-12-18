@@ -1,54 +1,69 @@
 /**
- * Metrics page — shows eval harness results and live document stats.
+ * Metrics page — tenant-wide aggregates from the backend metrics endpoint,
+ * plus field-quality stats computed over the most recently uploaded documents.
  *
- * The accuracy/latency/cost numbers come from the eval harness (Phase 7).
- * Until Phase 7 runs, we show "run `make eval` to generate results" and
- * display only the live DB-sourced counts (documents by status, avg cost).
- *
- * Why keep this page now?
- *   - Proves the metrics exist as a first-class concern from Phase 1.
- *   - The live stats (document counts by status) are fully functional.
- *   - The eval section is an honest placeholder — no fabricated numbers.
+ * Counts come from /api/v1/metrics (SQL aggregates over the whole tenant), so
+ * totals always agree regardless of how many documents a single list page
+ * returns. Averages are computed over the latest documents fetch and are
+ * labelled as such.
  */
-
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, CheckCircle, DollarSign, FileText, TrendingUp } from "lucide-react";
 import { api } from "../lib/api";
 import type { Document, DocumentListResponse } from "../types";
 
+type MetricsResponse = {
+  total_documents: number;
+  processed_documents: number;
+  by_status: Record<string, number>;
+  by_doc_type: Record<string, number>;
+  validation: {
+    failed_checks: number;
+    passed_checks: number;
+    documents_with_errors: number;
+  };
+};
+
 export default function MetricsPage() {
-  const { data: allDocs } = useQuery<DocumentListResponse>({
-    queryKey: ["metrics-all"],
+  const { data: metrics } = useQuery<MetricsResponse>({
+    queryKey: ["metrics-tenant"],
+    queryFn: () => api.get("/api/v1/metrics").then((r) => r.data),
+  });
+
+  // Latest documents fetch — used only for per-document averages
+  const { data: recent } = useQuery<DocumentListResponse>({
+    queryKey: ["metrics-recent"],
     queryFn: () =>
       api.get("/api/v1/documents", { params: { page_size: 100 } }).then((r) => r.data),
   });
+  const docs: Document[] = recent?.items ?? [];
 
-  const docs: Document[] = allDocs?.items ?? [];
-
-  const byStatus = {
-    approved: docs.filter((d) => d.status === "approved").length,
-    rejected: docs.filter((d) => d.status === "rejected").length,
-    needs_review: docs.filter((d) => d.status === "needs_review").length,
-    failed: docs.filter((d) => d.status === "failed").length,
-  };
-
-  const processed = docs.filter(
-    (d) => d.status === "approved" || d.status === "needs_review" || d.status === "rejected"
+  const processedDocs = docs.filter(
+    (d) =>
+      (d.status === "approved" || d.status === "needs_review" || d.status === "rejected") &&
+      d.doc_type !== "unknown"
   );
-  const avgCost =
-    processed.length > 0
-      ? processed.reduce((s, d) => s + (d.total_cost_usd ?? 0), 0) / processed.length
-      : null;
-  const avgConf =
-    processed.filter((d) => d.overall_confidence != null).length > 0
-      ? processed.reduce((s, d) => s + (d.overall_confidence ?? 0), 0) /
-        processed.filter((d) => d.overall_confidence != null).length
-      : null;
-  const avgGrounding =
-    processed.filter((d) => d.grounding_rate != null).length > 0
-      ? processed.reduce((s, d) => s + (d.grounding_rate ?? 0), 0) /
-        processed.filter((d) => d.grounding_rate != null).length
-      : null;
+  const withConf = processedDocs.filter((d) => d.overall_confidence != null);
+  const withGround = processedDocs.filter((d) => d.grounding_rate != null);
+  const avgConf = withConf.length
+    ? withConf.reduce((s, d) => s + (d.overall_confidence ?? 0), 0) / withConf.length
+    : null;
+  const avgGrounding = withGround.length
+    ? withGround.reduce((s, d) => s + (d.grounding_rate ?? 0), 0) / withGround.length
+    : null;
+  const withCost = processedDocs.filter((d) => (d.total_cost_usd ?? 0) > 0);
+  const avgCost = withCost.length
+    ? withCost.reduce((s, d) => s + (d.total_cost_usd ?? 0), 0) / withCost.length
+    : null;
+
+  const total = metrics?.total_documents ?? 0;
+  const byStatus = metrics?.by_status ?? {};
+  const approved = byStatus["approved"] ?? 0;
+  const needsReview = byStatus["needs_review"] ?? 0;
+  const rejected = byStatus["rejected"] ?? 0;
+  const failed = byStatus["failed"] ?? 0;
+  const byType = metrics?.by_doc_type ?? {};
+  const processedTotal = metrics?.processed_documents ?? Object.values(byType).reduce((a, b) => a + b, 0);
 
   return (
     <div className="p-8">
@@ -58,7 +73,6 @@ export default function MetricsPage() {
           <h2 className="text-2xl font-bold text-gray-900">Metrics</h2>
         </div>
 
-        {/* Live stats */}
         <section className="mb-8">
           <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-4">
             Live — all documents
@@ -66,7 +80,7 @@ export default function MetricsPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
             <StatCard
               label="Total documents"
-              value={String(allDocs?.total ?? "—")}
+              value={String(total)}
               icon={<FileText className="w-5 h-5 text-blue-600" />}
               color="bg-blue-50"
             />
@@ -83,29 +97,35 @@ export default function MetricsPage() {
               color="bg-purple-50"
             />
             <StatCard
-              label="Avg cost / doc"
-              value={avgCost != null ? `$${avgCost.toFixed(4)}` : "—"}
+              label={withCost.length ? "Avg cost / paid doc" : "Cost / doc"}
+              value={
+                withCost.length
+                  ? `$${avgCost!.toFixed(4)}`
+                  : "local model · $0"
+              }
               icon={<DollarSign className="w-5 h-5 text-yellow-600" />}
               color="bg-yellow-50"
             />
           </div>
 
-          {/* Status breakdown */}
           <div className="bg-white border border-gray-200 rounded-xl p-5">
-            <p className="text-sm font-medium text-gray-700 mb-4">Decision breakdown</p>
+            <p className="text-sm font-medium text-gray-700 mb-4">
+              Status breakdown — all {total} documents
+            </p>
             <div className="space-y-3">
-              {Object.entries({
-                "✅ Approved": { count: byStatus.approved, color: "bg-green-500" },
-                "⚠️ Needs review": { count: byStatus.needs_review, color: "bg-yellow-500" },
-                "❌ Rejected": { count: byStatus.rejected, color: "bg-red-500" },
-                "💥 Failed": { count: byStatus.failed, color: "bg-gray-400" },
-              }).map(([label, { count, color }]) => {
-                const total = docs.length || 1;
-                const pct = Math.round((count / total) * 100);
+              {[
+                { label: "Approved", count: approved, color: "bg-green-500", emoji: "✅" },
+                { label: "Needs review", count: needsReview, color: "bg-yellow-500", emoji: "⚠" },
+                { label: "Rejected", count: rejected, color: "bg-red-500", emoji: "❌" },
+                { label: "Failed", count: failed, color: "bg-gray-400", emoji: "💥" },
+              ].map(({ label, count, color, emoji }) => {
+                const pct = total ? Math.round((count / total) * 100) : 0;
                 return (
                   <div key={label}>
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="text-gray-600">{label}</span>
+                      <span className="text-gray-600">
+                        {emoji} {label}
+                      </span>
                       <span className="font-medium text-gray-900">{count}</span>
                     </div>
                     <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
@@ -121,12 +141,74 @@ export default function MetricsPage() {
           </div>
         </section>
 
-        {/* Field-level stats from live DB */}
+        <section className="mb-8">
+          <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-4">
+            Documents by type — classified documents only
+          </h3>
+          <div className="bg-white border border-gray-200 rounded-xl p-5">
+            <div className="space-y-3">
+              {Object.entries(byType).map(([type, count]) => {
+                const pct = processedTotal ? Math.round((count / processedTotal) * 100) : 0;
+                return (
+                  <div key={type}>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-gray-600 capitalize">
+                        {type.replace(/_/g, " ")}
+                      </span>
+                      <span className="font-medium text-gray-900">{count}</span>
+                    </div>
+                    <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-blue-400 rounded-full transition-all duration-500"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+              {Object.keys(byType).length === 0 && (
+                <p className="text-sm text-gray-400 text-center py-4">
+                  No classified documents yet.
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+
         <section>
           <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-4">
-            Field extraction quality
+            Validation & processing summary
           </h3>
-          <FieldStats docs={docs} />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <StatCard
+              label="Classified documents"
+              value={String(processedTotal)}
+              icon={<FileText className="w-5 h-5 text-blue-600" />}
+              color="bg-blue-50"
+            />
+            <StatCard
+              label="Auto-approved"
+              value={String(approved)}
+              icon={<CheckCircle className="w-5 h-5 text-green-600" />}
+              color="bg-green-50"
+            />
+            <StatCard
+              label="Needed review"
+              value={String(needsReview)}
+              icon={<TrendingUp className="w-5 h-5 text-yellow-600" />}
+              color="bg-yellow-50"
+            />
+            <StatCard
+              label="Docs with failed checks"
+              value={String(metrics?.validation?.documents_with_errors ?? 0)}
+              icon={<CheckCircle className="w-5 h-5 text-red-600" />}
+              color="bg-red-50"
+            />
+          </div>
+          <p className="text-xs text-gray-400 mt-3">
+            Confidence and grounding averages are computed over the latest
+            {" "}{docs.length} uploaded documents; all counts are tenant-wide.
+          </p>
         </section>
       </div>
     </div>
@@ -143,120 +225,6 @@ function StatCard({
       <div className="flex items-center gap-2 mb-1">{icon}</div>
       <p className="text-2xl font-bold text-gray-900">{value}</p>
       <p className="text-xs text-gray-500 mt-0.5">{label}</p>
-    </div>
-  );
-}
-
-function FieldStats({ docs }: { docs: Document[] }) {
-  const processedDocs = docs.filter(
-    (d) => (d.status === "approved" || d.status === "needs_review" || d.status === "rejected")
-      && d.doc_type !== "unknown"
-  );
-
-  if (processedDocs.length === 0) {
-    return (
-      <div className="bg-white border border-gray-200 rounded-xl p-8 text-center text-gray-400 text-sm">
-        No processed documents yet. Upload and process a document to see stats.
-      </div>
-    );
-  }
-
-  const docTypes: Record<string, number> = {};
-  processedDocs.forEach((d) => {
-    const t = d.doc_type.replace(/_/g, " ");
-    docTypes[t] = (docTypes[t] ?? 0) + 1;
-  });
-
-  const groundingValues = processedDocs
-    .filter((d) => d.grounding_rate != null)
-    .map((d) => d.grounding_rate!);
-  const avgGrounding = groundingValues.length > 0
-    ? groundingValues.reduce((a, b) => a + b, 0) / groundingValues.length
-    : null;
-
-  const confValues = processedDocs
-    .filter((d) => d.overall_confidence != null)
-    .map((d) => d.overall_confidence!);
-  const avgConf = confValues.length > 0
-    ? confValues.reduce((a, b) => a + b, 0) / confValues.length
-    : null;
-
-  return (
-    <div className="space-y-4">
-      {/* Document type breakdown */}
-      <div className="bg-white border border-gray-200 rounded-xl p-5">
-        <p className="text-sm font-medium text-gray-700 mb-4">Documents by type</p>
-        <div className="space-y-3">
-          {Object.entries(docTypes).map(([type, count]) => {
-            const pct = Math.round((count / processedDocs.length) * 100);
-            return (
-              <div key={type}>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-gray-600 capitalize">{type}</span>
-                  <span className="font-medium text-gray-900">{count}</span>
-                </div>
-                <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-blue-400 rounded-full transition-all duration-500"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Quality summary */}
-      <div className="grid grid-cols-2 gap-4">
-        <div className="bg-white border border-gray-200 rounded-xl p-5">
-          <div className="flex items-center gap-2 mb-2">
-            <CheckCircle className="w-4 h-4 text-green-500" />
-            <p className="text-sm font-medium text-gray-700">Avg grounding rate</p>
-          </div>
-          <p className="text-3xl font-bold text-gray-900">
-            {avgGrounding != null ? `${Math.round(avgGrounding * 100)}%` : "—"}
-          </p>
-          <p className="text-xs text-gray-400 mt-1">
-            Fields matched to PDF locations
-          </p>
-        </div>
-        <div className="bg-white border border-gray-200 rounded-xl p-5">
-          <div className="flex items-center gap-2 mb-2">
-            <TrendingUp className="w-4 h-4 text-blue-500" />
-            <p className="text-sm font-medium text-gray-700">Avg confidence</p>
-          </div>
-          <p className="text-3xl font-bold text-gray-900">
-            {avgConf != null ? `${Math.round(avgConf * 100)}%` : "—"}
-          </p>
-          <p className="text-xs text-gray-400 mt-1">
-            Extraction confidence across all fields
-          </p>
-        </div>
-      </div>
-
-      {/* Processing summary */}
-      <div className="bg-white border border-gray-200 rounded-xl p-5">
-        <p className="text-sm font-medium text-gray-700 mb-3">Processing summary</p>
-        <div className="grid grid-cols-3 gap-4 text-center">
-          <div>
-            <p className="text-2xl font-bold text-gray-900">{processedDocs.length}</p>
-            <p className="text-xs text-gray-400 mt-0.5">Processed</p>
-          </div>
-          <div>
-            <p className="text-2xl font-bold text-green-600">
-              {docs.filter((d) => d.status === "approved").length}
-            </p>
-            <p className="text-xs text-gray-400 mt-0.5">Auto-approved</p>
-          </div>
-          <div>
-            <p className="text-2xl font-bold text-yellow-600">
-              {docs.filter((d) => d.status === "needs_review").length}
-            </p>
-            <p className="text-xs text-gray-400 mt-0.5">Needed review</p>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

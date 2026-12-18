@@ -73,8 +73,8 @@ export default function ChatPage() {
     },
   });
 
-  const submit = () => {
-    const q = input.trim();
+  const submit = (override?: string) => {
+    const q = (override ?? input).trim();
     if (!q || chatMut.isPending) return;
     setMessages((prev) => [...prev, { role: "user", content: q }]);
     setInput("");
@@ -119,7 +119,7 @@ export default function ChatPage() {
                 <button
                   key={q}
                   onClick={() => {
-                    setInput(q);
+                    submit(q);
                   }}
                   className="w-full text-left px-4 py-3 bg-white border border-gray-200 rounded-lg text-sm text-gray-600 hover:border-blue-300 hover:bg-blue-50 transition-colors"
                 >
@@ -173,7 +173,7 @@ export default function ChatPage() {
             disabled={chatMut.isPending}
           />
           <button
-            onClick={submit}
+            onClick={() => submit()}
             disabled={!input.trim() || chatMut.isPending}
             className="bg-blue-600 text-white px-4 py-2.5 rounded-xl hover:bg-blue-700 disabled:opacity-50 transition-colors"
           >
@@ -219,7 +219,7 @@ function MessageBubble({
 
       <div className="flex-1 min-w-0">
         <div
-          className={`rounded-xl px-4 py-3 text-sm leading-relaxed ${
+          className={`rounded-xl px-4 py-3 text-sm leading-relaxed whitespace-pre-line ${
             insufficient
               ? "bg-yellow-50 border border-yellow-200 text-yellow-800"
               : "bg-white border border-gray-200 text-gray-800"

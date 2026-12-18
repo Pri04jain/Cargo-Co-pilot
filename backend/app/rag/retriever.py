@@ -83,9 +83,17 @@ def retrieve(
     sql_matches = _sql_field_lookup(db, query, tenant_id, document_id)
 
     # ── Validation results lookup (for queries about errors/warnings) ─────────
-    validation_keywords = ["error", "warning", "fail", "invalid", "mismatch", "validation", "wrong", "missing"]
+    # Broad trigger list: users phrase aggregate questions in many ways
+    # ("don't match", "wrong total", "failed checks", "needs review").
+    validation_keywords = [
+        "error", "warning", "fail", "failed", "invalid", "mismatch",
+        "validation", "wrong", "missing",
+        "match", "matches", "don't", "doesn't", "doesn’t",
+        "purchase", "order", "po ", " po", "total", "totals", "sum",
+        "approve", "review", "exception", "queue", "check", "checks", "problem",
+    ]
     if any(kw in query.lower() for kw in validation_keywords):
-        sql_matches += _validation_lookup(db, tenant_id, document_id)
+        sql_matches += _validation_lookup(db, tenant_id, document_id, query)
 
     # ── Vector similarity search ──────────────────────────────────────────────
     vector_matches = _vector_search(db, query, tenant_id, document_id, top_k * 2)
@@ -107,11 +115,28 @@ def _validation_lookup(
     db: Session,
     tenant_id: uuid.UUID,
     document_id: Optional[uuid.UUID],
+    query: str = "",
 ) -> list[RetrievedChunk]:
     """
     Return validation failures as synthetic chunks so the LLM can answer
     questions like 'show me documents with validation errors'.
+
+    Selection strategy:
+      1. If the question names a document type (invoice / packing list / bill of
+         lading), restrict to documents of that type — otherwise five arbitrary
+         rows from a single document dominate the context.
+      2. Prefer ERROR severity over WARNING.
+      3. At most one row per document so the context spans several documents.
     """
+    query_lower = (query or "").lower()
+    doc_type_filter = None
+    if "invoice" in query_lower:
+        doc_type_filter = "commercial_invoice"
+    elif "packing" in query_lower:
+        doc_type_filter = "packing_list"
+    elif "bill" in query_lower or "bol" in query_lower:
+        doc_type_filter = "bill_of_lading"
+
     q = (
         select(ValidationResult, Document)
         .join(Document, Document.id == ValidationResult.document_id)
@@ -120,15 +145,42 @@ def _validation_lookup(
             ValidationResult.status == "fail",
         )
     )
+    if doc_type_filter:
+        q = q.where(Document.doc_type == doc_type_filter)
     if document_id:
         q = q.where(ValidationResult.document_id == document_id)
 
-    rows = db.execute(q.limit(20)).all()
-    results = []
+    rows = db.execute(q.limit(60)).all()
+
+    # Errors first, then newest; keep at most one row per document.
+    # Topic relevance wins over severity: for "weight mismatch?" questions a
+    # weight-related WARNING answers the question better than an unrelated ERROR.
+    q_lower = (query or "").lower()
+    topic_terms = [t for t in (
+        "weight", "kg", "gross", "net", "total", "subtotal", "amount",
+        "date", "currency", "container", "quantity", "number",
+    ) if t in q_lower]
+
+    def rank(row):
+        vr, doc = row
+        text_l = (vr.message or "").lower() + " " + (vr.field_name or "").lower()
+        topic_hit = 0 if (topic_terms and any(t in text_l for t in topic_terms)) else 1
+        sev = 0 if vr.severity == "error" else 1
+        return (topic_hit, sev, str(doc.created_at))
+
+    rows = sorted(rows, key=rank)
+
+    results: list[RetrievedChunk] = []
+    seen_docs: set[uuid.UUID] = set()
     for vr, doc in rows:
+        if doc.id in seen_docs:
+            continue
+        seen_docs.add(doc.id)
+        sev = "error" if vr.severity == "error" else "warning"
+        doc_type = str(doc.doc_type or "unknown").replace("DocumentType.", "").replace("_", " ")
         text = (
-            f"Validation {vr.severity} in {doc.original_filename}: "
-            f"{vr.message}"
+            f"Validation {sev} in {doc.original_filename} "
+            f"(document type: {doc_type}): {vr.message}"
             + (f" (field: {vr.field_name})" if vr.field_name else "")
         )
         results.append(RetrievedChunk(
@@ -140,7 +192,9 @@ def _validation_lookup(
             score=0.85,
             sql_matched=True,
         ))
-    return results[:TOP_K]
+        if len(results) >= TOP_K:
+            break
+    return results
 
 
 def _sql_field_lookup(
@@ -156,8 +210,18 @@ def _sql_field_lookup(
     This is a simple keyword match — it finds documents where any extracted field
     value appears verbatim (or closely) in the query text.
     """
-    # Extract potential values from query (words longer than 3 chars)
-    query_tokens = [t for t in query.split() if len(t) > 3]
+    # Extract potential values from query (words longer than 3 chars),
+    # skipping common stopwords that match nothing useful.
+    stopwords = {
+        "there", "that", "this", "with", "from", "have", "what", "when",
+        "where", "which", "does", "doesn't", "don't", "their", "about",
+        "your", "into", "any", "are", "the", "and", "for", "not", "you",
+        "how", "why", "who", "was", "were", "been", "being", "have",
+    }
+    query_tokens = [
+        t for t in query.split()
+        if len(t) > 3 and t.lower().strip("?'.,!") not in stopwords
+    ]
     if not query_tokens:
         return []
 

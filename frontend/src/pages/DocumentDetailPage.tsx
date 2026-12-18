@@ -146,10 +146,13 @@ export default function DocumentDetailPage() {
               {doc.overall_confidence != null && (
                 <ConfidencePill value={doc.overall_confidence} />
               )}
-              {doc.total_cost_usd != null && (
+              {doc.total_cost_usd != null && doc.total_cost_usd > 0 && (
                 <span className="text-xs text-gray-400">
                   ${doc.total_cost_usd.toFixed(4)}
                 </span>
+              )}
+              {doc.total_cost_usd != null && doc.total_cost_usd === 0 && (
+                <span className="text-xs text-gray-400">local model · $0</span>
               )}
             </div>
           </div>
@@ -181,7 +184,7 @@ export default function DocumentDetailPage() {
           <PdfViewer
             fileUrl={fileUrl}
             highlight={highlight}
-            pageWidth={580}
+            pageWidth={520}
             pageWidthPts={pageWidthPts}
             pageHeightPts={pageHeightPts}
             onPageCountChange={(n) => n === 1 && loadPageDimensions(1)}
@@ -306,7 +309,7 @@ function FieldsTab({
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex-1 min-w-0">
-                <p className="text-xs text-gray-400 font-mono">{f.field_name}</p>
+                <p className="text-xs text-gray-500 font-medium">{prettifyFieldLabel(f.field_name)}</p>
                 {isEditing ? (
                   <div className="mt-1 flex gap-1">
                     <input
@@ -352,7 +355,23 @@ function FieldsTab({
   );
 }
 
-function ValidationTab({ validation }: { validation: any }) {
+function prettifyFieldLabel(name: string): string {
+  // packages[0].gross_weight → "Carton 1 · Gross Weight"
+  // shipper.name → "Shipper · Name"
+  let label = name.replace(/\[|\]/g, ".");
+  const parts = label.split(".").filter(Boolean);
+  const pretty = parts.map((p) => {
+    const pkg = p.match(/^packages\.?(\d+)?$/);
+    if (p === "packages" || pkg) {
+      return pkg && pkg[1] ? `Carton ${Number(pkg[1]) + 1}` : "Cartons";
+    }
+    return p
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+  });
+  return pretty.join(" · ");
+}
+function ValidationTab({ validation }: { validation: any }): any {
   if (!validation) return <EmptyState message="No validation results yet." />;
 
   const { results, error_count, warning_count } = validation;
@@ -465,7 +484,12 @@ function AuditTab({ audit }: { audit: any }) {
           </div>
           <div className="pb-3 flex-1 min-w-0">
             <div className="flex items-baseline gap-2">
-              <p className="text-sm font-medium text-gray-800">{e.description || e.event_type}</p>
+              <p className="text-sm font-medium text-gray-800">
+                {(e.description || e.event_type)
+                  ?.replace(/DocumentStatus\./g, "")
+                  ?.replace(/ValidationSeverity\./g, "")
+                  ?.replace(/DocumentType\./g, "")}
+              </p>
             </div>
             <p className="text-xs text-gray-400">
               {e.actor} · {new Date(e.created_at).toLocaleString()}

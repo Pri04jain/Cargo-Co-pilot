@@ -174,6 +174,61 @@ def _validate_rule_schema(r: dict) -> None:
 
 # ── Rules evaluator ───────────────────────────────────────────────────────────
 
+def _resolve_path(context: dict, path: str):
+    """Resolve a dotted path like validation.error_count against nested dicts."""
+    node: object = context
+    for part in path.strip().split("."):
+        if isinstance(node, dict) and part in node:
+            node = node[part]
+        else:
+            return None
+    return node
+
+
+def _to_float(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _format_reason(reason: str, context: dict) -> str:
+    """
+    Substitute {dotted.path} and {pct_diff(a, b):.1f} tokens in a rule reason
+    with values from the evaluation context. Unresolvable tokens become 'n/a'
+    so users never see raw braces.
+    """
+    import re
+
+    def repl(match):
+        inner = match.group(1).strip()
+        # Split off a trailing format spec like ":.1f"
+        spec = ""
+        if ":" in inner:
+            inner, spec = inner.split(":", 1)
+            spec = ":" + spec.strip()
+        inner = inner.strip()
+
+        value = None
+        if inner.startswith("pct_diff(") and inner.endswith(")"):
+            args = inner[len("pct_diff("):-1]
+            paths = [a.strip() for a in args.split(",")]
+            nums = [_to_float(_resolve_path(context, p)) for p in paths]
+            if all(n is not None for n in nums) and nums[1]:
+                value = abs(nums[0] - nums[1]) / abs(nums[1]) * 100
+        else:
+            value = _resolve_path(context, inner)
+
+        if value is None:
+            return "n/a"
+        try:
+            return format(value, spec.lstrip(":")) if spec else str(value)
+        except (ValueError, TypeError):
+            return str(value)
+
+    return re.sub(r"\{([^{}]+)\}", repl, reason)
+
+
 def evaluate_rules(
     context: dict,
     rules_file: str = DEFAULT_RULES_FILE,
@@ -214,7 +269,7 @@ def evaluate_rules(
             return RuleEvaluationResult(
                 decision=rule.decision,
                 rule_id=rule.id,
-                reason=rule.reason,
+                reason=_format_reason(rule.reason, context),
                 rules_file=rules_file,
                 evaluation_log=evaluation_log,
             )

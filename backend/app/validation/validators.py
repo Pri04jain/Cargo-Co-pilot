@@ -377,31 +377,81 @@ def validate_packing_list(schema: PackingListSchema) -> list[CheckResult]:
     # ── Math: package gross weights sum to total_gross_weight ─────────────────
     if schema.packages:
         computed_gross = 0.0
-        all_numeric = True
+        numeric_count = 0
+        unreadable = 0
         for i, pkg in enumerate(schema.packages):
             gw = validate_numeric(_val(pkg.gross_weight))
+            nw = validate_numeric(_val(pkg.net_weight))
             if gw is None:
-                all_numeric = False
+                unreadable += 1
             else:
                 computed_gross += gw
+                numeric_count += 1
+            # Physical sanity: gross must not be lighter than net
+            if gw is not None and nw is not None and gw + 0.05 < nw:
+                results.append(fail_check(
+                    f"gross_below_net_{i}",
+                    f"Carton {i+1}: gross weight ({gw:.1f}) is less than net weight ({nw:.1f})",
+                    Severity.ERROR,
+                    field_name=f"packages[{i}].gross_weight",
+                ))
 
-        if all_numeric:
-            total_gross_str = _val(schema.total_gross_weight)
-            total_gross = validate_numeric(total_gross_str) if total_gross_str else None
-            if total_gross is not None:
-                diff = abs(round(computed_gross, 1) - total_gross)
-                if diff > 0.5:  # 0.5 kg tolerance (rounding in packing lists)
-                    results.append(fail_check(
-                        "package_weights_sum_to_total",
-                        f"Package gross weights sum to {computed_gross:.1f} kg but total is {total_gross:.1f} kg "
-                        f"(difference: {diff:.1f} kg)",
-                        Severity.ERROR,
-                        field_name="total_gross_weight",
-                    ))
-                else:
-                    results.append(pass_check(
-                        "package_weights_sum_to_total",
-                        f"Package weights correctly sum to {total_gross:.1f} kg",
-                    ))
+        if unreadable:
+            results.append(fail_check(
+                "package_weights_readable",
+                f"{unreadable} package weight(s) could not be parsed — weight sum not verifiable",
+                Severity.WARNING,
+                field_name="packages",
+            ))
+
+        total_gross_str = _val(schema.total_gross_weight)
+        total_gross = validate_numeric(total_gross_str) if total_gross_str else None
+        if numeric_count and total_gross is not None:
+            diff = abs(round(computed_gross, 1) - total_gross)
+            if diff > 0.5:  # 0.5 kg tolerance (rounding in packing lists)
+                results.append(fail_check(
+                    "package_weights_sum_to_total",
+                    f"Package gross weights sum to {computed_gross:.1f} kg but total is {total_gross:.1f} kg "
+                    f"(difference: {diff:.1f} kg)",
+                    Severity.ERROR,
+                    field_name="total_gross_weight",
+                ))
+            else:
+                results.append(pass_check(
+                    "package_weights_sum_to_total",
+                    f"Package weights correctly sum to {total_gross:.1f} kg",
+                ))
+
+        # Package count vs stated total — catches truncated package arrays
+        total_pkgs_str = _val(schema.total_packages)
+        total_pkgs = validate_numeric(total_pkgs_str) if total_pkgs_str else None
+        if total_pkgs is not None and int(total_pkgs) != len(schema.packages):
+            results.append(fail_check(
+                "package_count_matches_total",
+                f"Document states {int(total_pkgs)} packages but {len(schema.packages)} were extracted — "
+                f"package rows may be incomplete",
+                Severity.WARNING,
+                field_name="packages",
+            ))
+
+        # Identical quantity across many cartons is a likely extraction error
+        qty_vals = [validate_numeric(_val(p.quantity)) for p in schema.packages]
+        numeric_qtys = [q for q in qty_vals if q is not None]
+        if len(numeric_qtys) >= 3 and len(set(numeric_qtys)) == 1:
+            results.append(fail_check(
+                "package_quantities_identical",
+                f"All {len(numeric_qtys)} cartons extracted with the same quantity ({numeric_qtys[0]:g}) — "
+                f"likely an extraction error, verify against the document",
+                Severity.WARNING,
+                field_name="packages",
+            ))
+    else:
+        if _val(schema.total_gross_weight):
+            results.append(fail_check(
+                "package_rows_present",
+                "No package rows extracted — weight totals cannot be verified",
+                Severity.WARNING,
+                field_name="packages",
+            ))
 
     return results
