@@ -120,12 +120,30 @@ def validate_hs_code(hs: str) -> bool:
 def validate_numeric(value: str) -> Optional[float]:
     """
     Try to parse a string as a positive number.
-    Handles commas as thousands separators: "1,234.56" → 1234.56
+    Handles:
+      - thousands separators: "1,234.56" → 1234.56
+      - currency symbols: "$1,234.56" → 1234.56
+      - currency codes before or after the amount:
+        "USD 116.33" → 116.33, "370.83 USD" → 370.83
+      - units after the amount: "12,500 KGS" → 12500.0
     Returns the float or None if unparseable or None input.
     """
     if value is None:
         return None
-    cleaned = value.replace(",", "").strip()
+    cleaned = (
+        value
+        .replace(",", "")
+        .replace("$", "")
+        .replace("€", "")
+        .replace("£", "")
+        .strip()
+    )
+    # Drop trailing/leading alphabetic tokens (currency codes, units like KGS)
+    tokens = cleaned.split()
+    numeric_tokens = [t for t in tokens if any(ch.isdigit() for ch in t)]
+    if numeric_tokens:
+        cleaned = numeric_tokens[0] if len(numeric_tokens) == 1 else numeric_tokens[0]
+        # If several numeric tokens appear (e.g. "60x40x50"), only the first is the amount
     try:
         return float(cleaned)
     except (ValueError, AttributeError):
