@@ -266,7 +266,7 @@ class TestEvaluateRules:
             "validation": {"error_count": 0, "warning_count": 0},
             "invoice": {"total_amount": 15900.0, "currency": "USD"},
             "po": {"total_amount": 15000.0, "currency": "USD"},
-            "doc": {"grounding_rate": 0.9, "overall_confidence": 0.9},
+            "doc": {"type": "commercial_invoice", "grounding_rate": 0.9, "overall_confidence": 0.9},
         }
         result = evaluate_rules(context)
         assert result.decision == "manager_approval"
@@ -278,7 +278,7 @@ class TestEvaluateRules:
             "validation": {"error_count": 0, "warning_count": 0},
             "invoice": {"total_amount": 18000.0, "currency": "USD"},
             "po": {"total_amount": 15000.0, "currency": "USD"},
-            "doc": {"grounding_rate": 0.9, "overall_confidence": 0.9},
+            "doc": {"type": "commercial_invoice", "grounding_rate": 0.9, "overall_confidence": 0.9},
         }
         result = evaluate_rules(context)
         assert result.decision == "exception_queue"

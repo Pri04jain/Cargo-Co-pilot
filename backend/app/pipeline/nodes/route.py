@@ -49,6 +49,9 @@ def run_route_node(state: PipelineState, db: Session) -> PipelineState:
         extraction_data = _get_extraction_dict(state)
         extraction_data["_grounding_rate"] = state.grounding_rate
         extraction_data["_overall_confidence"] = state.overall_confidence
+        extraction_data["_doc_type"] = (
+            state.classification.doc_type if state.classification else "unknown"
+        )
 
         # ── Look up PO data ───────────────────────────────────────────────────
         po_data = None

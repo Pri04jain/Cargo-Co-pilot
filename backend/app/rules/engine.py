@@ -99,10 +99,10 @@ def build_context(
     # extraction_data is the model_dump() of the invoice schema
     total_field = extraction_data.get("total_amount", {})
     if isinstance(total_field, dict) and total_field.get("value"):
-        try:
-            invoice_total = float(total_field["value"].replace(",", ""))
-        except (ValueError, AttributeError):
-            pass
+        from app.validation.formats import validate_numeric
+        parsed = validate_numeric(str(total_field["value"]))
+        if parsed is not None:
+            invoice_total = parsed
 
     currency_field = extraction_data.get("currency", {})
     if isinstance(currency_field, dict):
@@ -122,6 +122,7 @@ def build_context(
             "currency": po_data.get("currency") if po_data else None,
         },
         "doc": {
+            "type": extraction_data.get("_doc_type", "unknown"),
             "grounding_rate": extraction_data.get("_grounding_rate", 0.0),
             "overall_confidence": extraction_data.get("_overall_confidence", 0.0),
         },
