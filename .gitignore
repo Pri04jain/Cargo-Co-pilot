@@ -49,3 +49,9 @@ logs/
 
 # Login credentials — never commit
 LOGIN_CREDENTIALS.txt
+
+# Private notes — keep local only
+docs/INTERVIEW_NOTES.md
+docs/INTERVIEW_STUDY_GUIDE.md
+docs/linkedin_post_3.md
+docs/mn.md
